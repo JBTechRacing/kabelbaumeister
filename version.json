@@ -1,0 +1,27 @@
+{
+ "build": 107,
+ "released": "2026-12-04",
+ "minBuild": 0,
+ "required": false,
+ "notes": [
+  "Installs as a program: in Chrome, install the web version and it opens in its own window and works offline",
+  "Updates are offered, never forced: Install and restart, Later, or Skip this version, with notes on what changed",
+  "Company sharing: sign in, share a project, employees open and edit it, changes save automatically, edit conflicts are caught, version history, owner controls who can edit or only view",
+  "Shared parts library: parts added by one person appear for everyone (add only)",
+  "Download a backup of every shared design as one file"
+ ],
+ "history": [
+  {
+   "build": 107,
+   "date": "2026-12-04",
+   "notes": [
+    "Installs as a program: in Chrome, install the web version and it opens in its own window and works offline",
+    "Updates are offered, never forced: Install and restart, Later, or Skip this version, with notes on what changed",
+    "Company sharing: sign in, share a project, employees open and edit it, changes save automatically, edit conflicts are caught, version history, owner controls who can edit or only view",
+    "Shared parts library: parts added by one person appear for everyone (add only)",
+    "Download a backup of every shared design as one file"
+   ],
+   "required": false
+  }
+ ]
+}

@@ -11589,7 +11589,7 @@ function projMenu(el) {
 function ago(t) { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toISOString().slice(0, 10); }
 function projectsDlg() {
   const row = (p, h) => { const d = h.id === p.cur && p.id === lib.cur ? doc : h.doc; return `<div class="hwrap"><button class="hrow ${p.id === lib.cur && h.id === p.cur ? 'on' : ''}" data-act="openh" data-p="${p.id}" data-h="${h.id}"><b>${esc(h.id === p.cur && p.id === lib.cur ? doc.name : h.name)}</b><small>${d.nodes.filter(n => n.kind === 'connector').length} connectors · ${d.wires.length} wires · ${ago(h.updated)}</small></button><button class="btn sm" data-act="hxfer" data-mode="move" data-p="${p.id}" data-h="${h.id}" title="Move this harness into another project">Move…</button><button class="btn sm" data-act="hxfer" data-mode="copy" data-p="${p.id}" data-h="${h.id}" title="Copy this harness into another project">Copy…</button></div>`; };
-  showDlg({ title: 'Projects', body: `<p class="hint">A project holds several harnesses, for example one car or one customer. Everything is saved in this browser as you work. Export a project file to back it up or move it to another computer.</p><div class="plist">${lib.projects.map(p => `<section class="pitem ${p.id === lib.cur ? 'on' : ''}"><div class="phead"><b>${esc(p.name)}</b><span class="sp"></span><button class="btn sm" data-act="renproj" data-p="${p.id}">Rename</button><button class="btn sm" data-act="expproj" data-p="${p.id}">Export file</button><button class="btn sm danger" data-act="delproj" data-p="${p.id}">Delete</button></div><div class="hrows">${p.harnesses.map(h => row(p, h)).join('')}</div></section>`).join('')}</div>`, foot: '<button class="btn primary" data-act="newproj">New project</button><button class="btn" data-act="import">Import…</button><button class="btn" data-act="closedlg">Close</button>' });
+  showDlg({ title: 'Projects', body: `<p class="hint">A project holds several harnesses, for example one car or one customer. Everything is saved in this browser as you work. Export a project file to back it up or move it to another computer.</p><div class="plist">${lib.projects.map(p => `<section class="pitem ${p.id === lib.cur ? 'on' : ''}"><div class="phead"><b>${esc(p.name)}</b><span class="sp"></span><button class="btn sm" data-act="renproj" data-p="${p.id}">Rename</button><button class="btn sm" data-act="expproj" data-p="${p.id}">Export file</button><button class="btn sm danger" data-act="delproj" data-p="${p.id}">Delete</button></div><div class="hrows">${p.harnesses.map(h => row(p, h)).join('')}</div></section>`).join('')}</div>`, foot: '<button class="btn primary" data-act="newproj">New project</button><button class="btn" data-act="import">Import…</button><button class="btn" data-act="expall" title="Saves every project and your parts library into one file. Import it in the new version to move everything over.">Export all projects</button><button class="btn" data-act="closedlg">Close</button>' });
 }
 function exportDlg() {
   showDlg({ title: 'Export', body: `<div class="choices"><button class="choice" data-act="pdfdlg"><b>PDF drawing package</b><span>Cover sheet, top level drawing, wiring diagram, wiring table, cross sections, cutlist, bill of materials and build sheet.</span></button><button class="choice" data-act="expharn"><b>This harness as a file (.json)</b><span>Backup or share one harness. Import opens it in any project.</span></button><button class="choice" data-act="expproj"><b>Whole project as a file (.json)</b><span>All ${libProject(lib).harnesses.length} harness${libProject(lib).harnesses.length > 1 ? 'es' : ''} in "${esc(libProject(lib).name)}" in one file.</span></button><button class="choice" data-act="exptext"><b>Copy as text</b><span>If a file cannot be saved here, copy the harness text instead.</span></button></div>`, foot: '<button class="btn" data-act="closedlg">Close</button>' });
@@ -11597,6 +11597,13 @@ function exportDlg() {
 async function exportHarnessFile() {
   const ok = await saveFile(libFileName(doc.name, '.harness.json'), JSON.stringify(libHarnessFile({ doc }), null, 1), 'application/json'); closeDlg();
   if (ok) toast('Harness file saved: ' + libFileName(doc.name, '.harness.json')); else textDlg('Harness as text', 'The file could not be saved here. Copy this text and keep it in a .json file. Import loads it back.', JSON.stringify(doc, null, 1));
+}
+/* every project plus the parts library in one file (the new version's Import reads it back and can share it all with the company) */
+async function exportAllProjects() {
+  save(true); const projects = lib.projects.map(p => libProjectFile(p)), file = { kbmBackup: 1, saved: new Date().toISOString(), count: projects.length, projects, library: libpObj() };
+  const name = libFileName('KabelbauMeister all projects ' + new Date().toISOString().slice(0, 10), '.json'), txt = JSON.stringify(file);
+  const ok = await saveFile(name, new Blob([txt], { type: 'application/json' }), 'application/json'); closeDlg();
+  if (ok) toast('Saved ' + projects.length + ' project' + (projects.length === 1 ? '' : 's') + ' and your parts library in ' + name); else textDlg('Everything as text', 'The file could not be saved here. Copy this text and keep it in a .json file. Import loads it back.', JSON.stringify(file, null, 1));
 }
 async function exportProjectFile(pid) {
   save(true); const p = libProject(lib, pid), txt = JSON.stringify(libProjectFile(p), null, 1), name = libFileName(p.name, '.project.json'); const ok = await saveFile(name, txt, 'application/json'); closeDlg();
@@ -11638,6 +11645,9 @@ async function importItems(items) {
     good.forEach(r => { added.push(libAddHarness(tp, r.doc)); });
     jsons.forEach(j => { lib.cur = tp.id; const r = libImport(lib, j.obj); if (r.kind === 'harness') added.push(r.harness); else { tp = r.project; added.push(r.harness); } });
     lib.cur = tp.id; if (added.length) tp.cur = added[0].id;
+    let libN = 0; jsons.forEach(j => { if (j.obj && j.obj.kbmBackup && j.obj.library && j.obj.library.keys) { try { libN += libpMerge(j.obj.library); } catch (e) { /* the projects came in; the library can be imported on its own */ } } });
+    const nProj = jsons.reduce((n, j) => n + (j.obj && j.obj.kbmBackup && Array.isArray(j.obj.projects) ? j.obj.projects.length : 0), 0);
+    if (nProj) { loadHarness(libHarness(tp), 'Brought in ' + nProj + ' project' + (nProj === 1 ? '' : 's') + (libN ? ' and ' + libN + ' parts library item' + (libN === 1 ? '' : 's') : '') + '.'); if (typeof CL !== 'undefined' && CL.sess && CL.co) setTimeout(() => { try { clOpen('designs'); } catch (e) { /* ignore */ } }, 700); return; }
     loadHarness(libHarness(tp), 'Imported ' + added.length + ' harness' + (added.length === 1 ? '' : 'es') + ' into "' + tp.name + '".');
     if (good.length === 1 && good[0].report.layout) { try { tidyCards(); sheetFit(true); } catch (e) { /* the sheet size is a convenience */ } }
   } catch (er) { toast('Could not import: ' + er.message, true); return; }
@@ -11736,8 +11746,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 107;
-const APP_NOTES = ["Installs as a program: in Chrome, install the web version and it opens in its own window and works offline","Updates are offered, never forced: Install and restart, Later, or Skip this version, with notes on what changed","Company sharing: sign in, share a project, employees open and edit it, changes save automatically, edit conflicts are caught, version history, owner controls who can edit or only view","Shared parts library: parts added by one person appear for everyone (add only)","Download a backup of every shared design as one file"];
+const APP_BUILD = 108;
+const APP_NOTES = ["Export all projects: one file with every project and your parts library (Projects, then Export all projects)","Import that file in the signed-in version and press Share all to move every project into the company in one step","Installs as a program and updates are offered, never forced","Company sharing with sign-in, invite codes, version history and conflict protection"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -12244,6 +12254,8 @@ function clNoCoHtml() {
   <div class="clcard"><h4>Start my own company</h4><p class="hint">You become the owner (master user). You can invite employees afterwards.</p>${f('clco', 'Company name', 'JB Tech Racing')}${f('clnm2', 'Your name', '')}<div class="actions"><button class="btn primary" data-act="cl:mkco" ${clBusyAttr()}>Create company</button></div></div></div>
   <div class="actions"><button class="btn" data-act="cl:signout">Sign out</button></div>`;
 }
+const clBlankProj = q => q.harnesses.every(h => { const d = h.doc || {}; return !(d.nodes && d.nodes.length) && !(d.wires && d.wires.length); });
+const clUnshared = () => lib.projects.filter(q => !q.cloud && !clBlankProj(q));
 function clDesignsHtml() {
   if (CL.ui.hist) return clHistHtml();
   const p = libProject(lib), c = p.cloud, co = CL.co, can = clCanWrite(co), role = clRole();
@@ -12256,7 +12268,8 @@ function clDesignsHtml() {
     return `<tr><td><b>${esc(i.name)}</b>${i.editing && i.editing.length ? `<div class="hint">Open now by ${esc(i.editing.join(', '))}</div>` : ''}</td><td class="n">v${i.version}</td><td>${esc(i.updated_by || '')}<div class="hint">${esc(clWhen(i.updated_at))}</div></td><td>${esc(st)}</td><td style="white-space:nowrap"><button class="btn sm primary" data-act="cl:openitem" data-id="${esc(i.id)}" ${clBusyAttr()}>${lp ? 'Open' : 'Get and open'}</button>${role === 'owner' ? ` <button class="btn sm" data-act="cl:delitem" data-id="${esc(i.id)}" data-name="${esc(i.name)}">Delete</button>` : ''}</td></tr>`;
   }).join('');
   const trash = role === 'owner' ? `<p><button class="btn sm" data-act="cl:trash">${CL.showTrash ? 'Hide deleted designs' : 'Show deleted designs'}</button></p>${CL.showTrash ? (CL.trash.length ? `<table class="t"><thead><tr><th>Deleted</th><th></th></tr></thead><tbody>${CL.trash.map(i => `<tr><td>${esc(i.name)} <span class="hint">${esc(clWhen(i.deleted_at))}</span></td><td><button class="btn sm" data-act="cl:restoreitem" data-id="${esc(i.id)}">Restore</button></td></tr>`).join('')}</tbody></table>` : '<p class="hint">Nothing deleted.</p>') : ''}` : '';
-  return `<div class="clcard">${me}</div><h3 style="margin:6px 0 0">Designs in ${esc(clNameOf(co))} <button class="btn sm" data-act="cl:reload">Refresh</button></h3>${CL.itemsErr ? `<div class="sev bad">${esc(CL.itemsErr)}</div>` : ''}${rows ? `<table class="t"><thead><tr><th>Design</th><th>Version</th><th>Last saved by</th><th>On this computer</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="hint">${CL.itemsAt ? 'Nothing is shared yet. Open a project and press Share.' : 'Loading…'}</p>`}${trash}`;
+  const todo = clUnshared(), all = can && todo.length ? `<div class="clcard"><h4>Move everything into ${esc(clNameOf(co))}</h4><p>${todo.length} project${todo.length === 1 ? ' is' : 's are'} only on this computer: ${esc(todo.slice(0, 6).map(q => q.name).join(', '))}${todo.length > 6 ? ', …' : ''}.</p><div class="actions"><button class="btn primary" data-act="cl:shareall" ${clBusyAttr()}>Share all ${todo.length} with ${esc(clNameOf(co))}</button></div><p class="hint">Your parts library is shared too. Projects with the same name as one already in the company get “(2)” added. Nothing on this computer is removed.</p></div>` : '';
+  return `${all}<div class="clcard">${me}</div><h3 style="margin:6px 0 0">Designs in ${esc(clNameOf(co))} <button class="btn sm" data-act="cl:reload">Refresh</button></h3>${CL.itemsErr ? `<div class="sev bad">${esc(CL.itemsErr)}</div>` : ''}${rows ? `<table class="t"><thead><tr><th>Design</th><th>Version</th><th>Last saved by</th><th>On this computer</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="hint">${CL.itemsAt ? 'Nothing is shared yet. Open a project and press Share.' : 'Loading…'}</p>`}${trash}`;
 }
 function clHistHtml() {
   const h = CL.ui.hist, p = libProject(lib);
@@ -12358,6 +12371,19 @@ async function clAct(a, el) {
     case 'profile': return clBusy(async () => { const r = await clCall('kbm_update_profile', { company_id: co, display_name: clVal('clnm') }); if (!r.ok) throw new Error(r.message); await clLoadMe(); CL.ui.msg = 'Saved.'; });
     case 'backup': return clBusy(async () => { const r = await clBackup(); CL.ui.msg = r.ok ? 'Saved ' + r.count + ' design' + (r.count === 1 ? '' : 's') + ' to ' + r.name + '.' : 'The backup was not saved.'; });
     case 'libsync': await clLibSync(true); return;
+    case 'shareall': return clBusy(async () => {
+      save(true); const list = await clCall('kbm_list_items', { company_id: co, kind: 'project' }); if (!list.ok) throw new Error(list.message || 'Could not read the company list.');
+      const taken = new Set((list.items || []).map(i => String(i.name).toLowerCase())), todo = clUnshared(), bad = []; let done = 0, renamed = 0;
+      for (const q of todo) {
+        let nm = q.name, k = 2; while (taken.has(nm.toLowerCase())) nm = q.name + ' (' + (k++) + ')'; if (nm !== q.name) { q.name = nm; renamed++; }
+        CL.ui.msg = 'Sharing ' + (done + bad.length + 1) + ' of ' + todo.length + ': ' + q.name + '…'; if (S.dlg && S.dlg.main) clShowMain();
+        let r; try { r = await clShare(q, co); } catch (e) { r = { ok: false, message: e.message }; }
+        if (r && r.ok) { taken.add(nm.toLowerCase()); done++; } else bad.push(q.name + ': ' + ((r && (r.message || r.error)) || 'failed'));
+      }
+      clPersist(); const lp = clPrefs()['lib_' + co]; if (clCanWrite(co) && !(lp && lp.auto)) { try { await clLibSync(true); } catch (e) { /* the library can be shared from its own tab */ } }
+      CL.ui.msg = 'Shared ' + done + ' project' + (done === 1 ? '' : 's') + ' with ' + clNameOf(co) + (renamed ? ' (' + renamed + ' renamed with “(2)” because the name was taken)' : '') + '.'; if (bad.length) CL.ui.err = 'Not shared: ' + bad.join('; ');
+      await clLoadTab('designs');
+    });
     case 'libstop': clPrefSet('lib_' + co, undefined); CL.lib.msg = 'Stopped. This computer keeps what it has.'; clShowMain(); return;
   }
 }
@@ -12415,6 +12441,7 @@ function act(a, el, e) {
     case 'renproj': { const pid = el.dataset.p || lib.cur; askDlg('Rename project', 'Project name', libProject(lib, pid).name, v => { libRenameProject(lib, pid, v); save(true); render(); if (S.dlg) projectsDlg(); toast('Project renamed.'); }); break; }
     case 'delproj': { const pid = el.dataset.p || lib.cur, p = libProject(lib, pid); confirmDlg('Delete project "' + p.name + '" and its ' + p.harnesses.length + ' harness' + (p.harnesses.length > 1 ? 'es' : '') + '? This cannot be undone. Export the project file first if you might want it back.', 'Delete project', () => { save(); const open = libDeleteProject(lib, pid, blankDoc); lib.cur = open.id; loadHarness(libHarness(open), 'Project deleted.'); if (S.dlg) projectsDlg(); }); break; }
     case 'expproj': exportProjectFile(el.dataset.p || lib.cur); break;
+    case 'expall': exportAllProjects(); break;
     case 'export': exportDlg(); break;
     case 'expharn': exportHarnessFile(); break;
     case 'exptext': textDlg('Harness as text', 'Copy this text and keep it in a .json file. Import loads it back.', JSON.stringify(doc, null, 1)); break;

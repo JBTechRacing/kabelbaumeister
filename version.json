@@ -1,16 +1,26 @@
 {
- "build": 107,
- "released": "2026-12-04",
+ "build": 108,
+ "released": "2026-12-07",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Installs as a program: in Chrome, install the web version and it opens in its own window and works offline",
-  "Updates are offered, never forced: Install and restart, Later, or Skip this version, with notes on what changed",
-  "Company sharing: sign in, share a project, employees open and edit it, changes save automatically, edit conflicts are caught, version history, owner controls who can edit or only view",
-  "Shared parts library: parts added by one person appear for everyone (add only)",
-  "Download a backup of every shared design as one file"
+  "Export all projects: one file with every project and your parts library (Projects, then Export all projects)",
+  "Import that file in the signed-in version and press Share all to move every project into the company in one step",
+  "Installs as a program and updates are offered, never forced",
+  "Company sharing with sign-in, invite codes, version history and conflict protection"
  ],
  "history": [
+  {
+   "build": 108,
+   "date": "2026-12-07",
+   "notes": [
+    "Export all projects: one file with every project and your parts library (Projects, then Export all projects)",
+    "Import that file in the signed-in version and press Share all to move every project into the company in one step",
+    "Installs as a program and updates are offered, never forced",
+    "Company sharing with sign-in, invite codes, version history and conflict protection"
+   ],
+   "required": false
+  },
   {
    "build": 107,
    "date": "2026-12-04",

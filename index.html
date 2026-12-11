@@ -220,6 +220,8 @@ table.t td.m { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .ctbl text { fill: #1a232d; font: 10px var(--mono); }
 .ctbl text.pn { font-weight: 700; }
 .ctbl line { stroke: #e0e5ea; }
+.ctbl text.gg { fill: #6b7885; }
+.ctbl text.ttl { font-weight: 700; }
 .lenpill rect { fill: #fff; stroke: #3f4c59; stroke-width: 1.2; }
 .lenpill text { fill: #1a232d; font: 600 11px var(--mono); text-anchor: middle; dominant-baseline: central; }
 .lenpill { cursor: text; }
@@ -7202,7 +7204,7 @@ const ccIn = v => (v == null ? '' : (Math.round(v * 1000) / 1000).toFixed(3).rep
 const ccLen = v => (v == null ? '' : String(Math.round(v * 100) / 100));
 
 /* connectors that have at least one wire on them, in drawing order */
-function ccNodes() { const used = new Set(); doc.wires.forEach(w => { used.add(w.fromN); used.add(w.toN); }); return doc.nodes.filter(n => n.kind === 'connector' && used.has(n.id)); }
+function ccNodes() { const used = new Set(); doc.wires.forEach(w => { used.add(w.fromN); used.add(w.toN); }); return doc.nodes.filter(n => (n.kind === 'connector' || n.kind === 'splice') && used.has(n.id)); }
 
 /* everything one card shows */
 function ccShared() {
@@ -7210,7 +7212,20 @@ function ccShared() {
   try { cl = cutlist(doc, R); sp = stripPlan(doc, terminalMap(CAT, doc)); tm = terminalMap(CAT, doc); bf = bootsFor(doc, R); mf = mergeBootsFor(doc, R); lf = labelsFor(doc, R); } catch (e) { /* a card still draws without the optional parts */ }
   return { cl, sp, tm, bf, mf, lf, uses: nodesAtWires() };
 }
+/* a splice's card: every wire that goes into it, one row each (the wire number stands where a connector has its pin) */
+function ccSpliceData(n, sh) {
+  const rows = [], gs = new Set();
+  doc.wires.filter(w => w.fromN === n.id || w.toN === n.id).forEach(w => {
+    const ours = w.fromN === n.id, on = ours ? w.toN : w.fromN, op = ours ? w.toP || (w.toNC ? 'N/C' : '') : w.fromP || (w.fromNC ? 'N/C' : ''), other = nodeById(doc, on), c = sh.cl.find(x => x.id === w.id), a = sh.sp && sh.sp.wires.get(w.id);
+    const key = a ? (ours ? a.from : a.to) : null, strip = key == null ? null : stripLen(doc, key); gs.add(String(w.gauge));
+    rows.push({ pin: String(w.ref || ''), from: (other ? lab(other) : '?') + (op ? ' ' + op : '') + ' > ' + lab(n), fn: '', cond: w.gauge + 'awg' + (c && c.cable ? ' ' + c.cable : ''), color: w.color, strip, len: c ? c.length : null, incomplete: !!(c && c.incomplete) });
+  });
+  const key = r => (r.from.split(' > ')[0]) + '|' + r.pin; rows.sort((x, y) => key(x).localeCompare(key(y), undefined, { numeric: true }));
+  const h = n.host && nodeById(doc, n.host), where = h ? (h.kind === 'connector' ? 'Behind ' + lab(h) + ((+n.off || 0) ? ', ' + ccIn(+n.off) + ' from it' : '') : 'In merge ' + lab(h)) : 'Loose (not placed)';
+  return { n, splice: true, title: 'Splice: ' + lab(n) + ' · ' + rows.length + ' wire' + (rows.length === 1 ? '' : 's'), mating: '', device: '', term: null, seal: null, plug: null, wedge: '', boot: '', bs: '', notes: [], label: '', rows, free: [], uses: [], photo: n.photo || null, hwNotes: 0, where, gauges: [...gs].join(', ') };
+}
 function ccData(n, sh) {
+  if (n.kind === 'splice') return ccSpliceData(n, sh);
   const dev = !!(n.devName && !n.cat), mating = dev ? (n.mate || n.kit || '') : (n.pn || '');
   const hwNode = dev ? (n.mate ? Object.assign({}, n, { pn: n.mate, cat: '' }) : null) : (n.pn || n.cat ? n : null);
   let hw = null; if (hwNode) { try { hw = connectorHardware(CAT, doc, hwNode); } catch (e) { hw = null; } }
@@ -7266,6 +7281,7 @@ function ccPhotoBin(p) {
   });
 }
 function ccFace(d) {
+  if (d.splice) { const r = 22, c = 26, pts = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i; return (c + r * Math.cos(a)).toFixed(1) + ',' + (c + r * Math.sin(a)).toFixed(1); }).join(' '); return { g: `<polygon points="${pts}" fill="#bfe3c9" stroke="#2e7a47" stroke-width="1.6"/><text x="${c}" y="${c + 4}" font-size="${d.rows.length > 9 ? 11 : 13}" font-weight="700" text-anchor="middle" fill="#1a232d">${d.rows.length}</text>`, w: 52, h: 52 }; }
   const n = d.n, L = layoutOf(n), r = layRect(n, L);
   let g = layCardG(n, d.uses).replace(`transform="translate(${r.x} ${r.y})"`, '').replace(/ data-(pin|node|lay)="[^"]*"/g, '').replace(/ class="pin lp"/g, ' class="pin"');
   g = g.replace(/<text class="f[^"]*"[^>]*>[^<]*<\/text>/g, '');
@@ -7276,7 +7292,7 @@ function ccFace(d) {
    the part numbers in two columns beside them and a tight table, so as many connectors as possible fit on a page. */
 function ccGeom(d, W) {
   W = W || CC_W; const f = ccFace(d), hasPhoto = !!d.photo;
-  const info = [['Conn Part#', d.mating || ''], d.device ? ['Device side', d.device] : null, ['Pin #', d.term ? d.term.pn : ''], ['# of Pins', d.term ? d.term.qty : ''], ['Seal #', d.seal ? d.seal.pn : ''], ['# of Seals', d.seal ? d.seal.qty : '']]
+  const info = d.splice ? [['Splice', lab(d.n)], ['Wires', d.rows.length], ['Located', d.where], ['Gauge', d.gauges]] : [['Conn Part#', d.mating || ''], d.device ? ['Device side', d.device] : null, ['Pin #', d.term ? d.term.pn : ''], ['# of Pins', d.term ? d.term.qty : ''], ['Seal #', d.seal ? d.seal.pn : ''], ['# of Seals', d.seal ? d.seal.qty : '']]
     .concat(d.plug ? [['Plug #', d.plug.pn], ['# of Plugs', d.plug.qty]] : [], d.wedge ? [['Wedge #', d.wedge]] : [], d.bs ? [['Backshell', d.bs]] : [], d.boot ? [['Boot', d.boot]] : [], d.label ? [['Label', d.label]] : []).filter(Boolean);
   const faceX = hasPhoto ? 80 : 8, faceMaxW = hasPhoto ? 150 : 170, k = Math.min(1, 72 / f.h, faceMaxW / f.w), infoX = faceX + Math.min(f.w * k, faceMaxW) + 12, colW = Math.floor((W - 8 - infoX) / 2), irows = Math.ceil(info.length / 2), EH = 13.5;
   const T = Math.max(46, irows * EH + 4, f.h * k + 4, hasPhoto ? 56 : 0), y0 = 24 + T + 6, RH = 14.5, nrow = Math.max(1, d.rows.length), foot = d.free.length ? 14 : 0, nt = (d.notes || []).length ? 4 + d.notes.length * 13 : 0, H = Math.round(y0 + 16 + nrow * RH + foot + nt + 8);
@@ -7297,7 +7313,7 @@ function ccSvg(d, opt) {
   const cx = { pin: 10, from: 10 + pinW, len: W - 8, strip: W - 60 }; cx.color = cx.strip - 96; cx.cond = cx.color - (wide ? 100 : 66); cx.fn = cx.cond - (wide ? 230 : 118);
   const fitC = (x0, x1, fs) => Math.max(6, Math.floor((x1 - x0 - 8) / (fs * 0.56))), nFrom = fitC(cx.from, cx.fn, 10.5), nFn = fitC(cx.fn, cx.cond, 10), nCond = fitC(cx.cond, cx.color, 10.5), nPin = Math.max(3, Math.floor((pinW - 2) / 7));
   s += `<rect x="4" y="${y0}" width="${W - 8}" height="16" fill="#e9edf1"/>`;
-  [['Pin #', cx.pin, 'start'], ['Wire From', cx.from, 'start'], ['Function', cx.fn, 'start'], ['Conductor', cx.cond, 'start'], ['Color', cx.color, 'start'], ['Strip', cx.strip, 'end'], ['Length', cx.len, 'end']].forEach(([t, x, a]) => { s += `<text x="${x}" y="${y0 + 12}" font-size="10.5" font-weight="700" fill="#33414f" text-anchor="${a}">${t}</text>`; });
+  [[d.splice ? 'Wire #' : 'Pin #', cx.pin, 'start'], ['Wire From', cx.from, 'start'], ['Function', cx.fn, 'start'], ['Conductor', cx.cond, 'start'], ['Color', cx.color, 'start'], ['Strip', cx.strip, 'end'], ['Length', cx.len, 'end']].forEach(([t, x, a]) => { s += `<text x="${x}" y="${y0 + 12}" font-size="10.5" font-weight="700" fill="#33414f" text-anchor="${a}">${t}</text>`; });
   if (!d.rows.length) s += `<text x="10" y="${y0 + 30}" font-size="10.5" fill="#5b6978">No wires on this connector yet.</text>`;
   d.rows.forEach((r, i) => {
     const y = y0 + 16 + i * RH, ty = y + 11;
@@ -7314,8 +7330,8 @@ function ccSvg(d, opt) {
 /* ---- the sheet ---- */
 function ccSheetHtml() {
   const nodes = ccNodes();
-  const bar = `<div class="tbar"><b>Connection Cards</b><span class="hint">One card per connector: what goes in each pin, with strip and cut lengths. Strip lengths are yours to enter (Cutlist &gt; Strip lengths); part numbers come from the connector and its catalog data.</span><span class="sp"></span><button class="btn sm" data-act="ccpdf" title="PDF of these cards">Connection cards PDF</button><button class="btn sm" onclick="window.print()">Print</button></div><input type="file" id="ccfile" accept="image/*" hidden>`;
-  if (!nodes.length) return bar + '<p class="hint" style="padding:14px">Connect wires to a connector and it gets a card here.</p>';
+  const bar = `<div class="tbar"><b>Connection Cards</b><span class="hint">One card per connector and per splice: what goes in each pin (or into the splice), with strip and cut lengths. Strip lengths are yours to enter (Cutlist &gt; Strip lengths); part numbers come from the connector and its catalog data.</span><span class="sp"></span><button class="btn sm" data-act="ccpdf" title="PDF of these cards">Connection cards PDF</button><button class="btn sm" onclick="window.print()">Print</button></div><input type="file" id="ccfile" accept="image/*" hidden>`;
+  if (!nodes.length) return bar + '<p class="hint" style="padding:14px">Connect wires to a connector or splice and it gets a card here.</p>';
   const sh = ccShared();
   return bar + `<div class="ccgrid ccone">${nodes.map(n => { const d = ccData(n, sh); return `<section class="cccard" data-cc="${n.id}"><div class="ccact"><button class="btn sm" data-act="ccphoto" data-id="${n.id}">${n.photo ? 'Change photo' : 'Add photo'}</button>${n.photo ? `<button class="btn sm" data-act="ccphotodel" data-id="${n.id}">Remove photo</button>` : ''}</div>${ccSvg(d, { w: CC_WIDE })}</section>`; }).join('')}</div>`;
 }
@@ -9684,7 +9700,7 @@ function colorPick(target, c, t) {
 function spliceFields(n) {
   const hosts = doc.nodes.filter(x => x.kind !== 'splice'), h = n.host && nodeById(doc, n.host);
   return `<label class="fld"><span>Hidden in (a merge, or behind a connector's boot)</span><select data-f="host"><option value="">Loose: not placed</option>${hosts.map(x => `<option value="${x.id}" ${n.host === x.id ? 'selected' : ''}>${esc(lab(x))} (${x.kind === 'connector' ? 'connector' : 'merge'})</option>`).join('')}</select></label>
-    ${h && h.kind === 'connector' ? `<label class="fld"><span>Distance behind the connector (${uLen()})</span><input data-f="off" type="number" min="0" max="${lenNum(12, 2, 0)}" step="${isMetric() ? 5 : 0.25}" value="${lenNum(+n.off || 0, 3, 1)}"></label>${(+n.off || 0) > 2 ? '<p class="warnbox">More than the usual ${lenStr(2, 0, 0)}. A splice normally sits within ${lenStr(2, 0, 0)} of the connector, hidden in its boot.</p>' : '<p class="hint">Usually ${lenStr(2, 0, 0)} or less. Placing a splice never changes branch lengths. Wires from the connector to this splice are this long; wires leaving it are shortened by this much.</p>'}` : h ? '<p class="hint">Hidden in the merge. It adds no length to any branch or wire.</p>' : '<p class="warnbox">Not placed. Wires ending on this splice have no path until it is dropped on a connector or a merge.</p>'}`;
+    ${h && h.kind === 'connector' ? `<label class="fld"><span>Distance behind the connector (${uLen()})</span><input data-f="off" type="number" min="0" max="${lenNum(12, 2, 0)}" step="${isMetric() ? 5 : 0.25}" value="${lenNum(+n.off || 0, 3, 1)}"></label>${(+n.off || 0) > 2 ? '<p class="warnbox">More than the usual ${lenStr(2, 0, 0)}. A splice normally sits within ${lenStr(2, 0, 0)} of the connector, hidden in its boot.</p>' : '<p class="hint">Usually ${lenStr(2, 0, 0)} or less. Placing a splice never changes branch lengths. Wires from the connector to this splice are this long; wires leaving it are shortened by this much.</p>'}` : h ? '<p class="hint">Hidden in the merge. It adds no length to any branch or wire.</p>' : '<p class="warnbox">Not placed. Wires ending on this splice have no path until it is dropped on a connector or a merge.</p>'}<div class="actions"><button class="btn sm" data-act="tbl">${n.hideTable ? 'Show' : 'Hide'} connection table</button></div>`;
 }
 /* parts in A to Z order (numbers in names sort as numbers: J2 before J10); q narrows the list to names containing it */
 const nodeOpts = (sel, only, q) => { q = String(q || '').trim().toLowerCase(); return `<option value="">${q ? 'Choose (' + doc.nodes.filter(n => (!only || n.kind === only) && lab(n).toLowerCase().includes(q)).length + ' match)…' : 'Choose…'}</option>` + doc.nodes.filter(n => (!only || n.kind === only) && (!q || n.id === sel || lab(n).toLowerCase().includes(q))).sort((a, b) => lab(a).localeCompare(lab(b), undefined, { numeric: true, sensitivity: 'base' })).map(n => `<option value="${n.id}" ${sel === n.id ? 'selected' : ''}>${esc(lab(n))}</option>`).join(''); };
@@ -10259,6 +10275,7 @@ function xsObstacles(noTitle) {
   });
   doc.bundles.forEach(b => { const pts = bundlePts(b); for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], c = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(c.x - a.x, c.y - a.y) / 14)); for (let j = 0; j <= n; j++) { const x = a.x + (c.x - a.x) * j / n, y = a.y + (c.y - a.y) * j / n; o.push({ x0: x - 7, x1: x + 7, y0: y - 7, y1: y + 7 }); } } });
   doc.bundles.forEach(b => { const m = lblPt(b); o.push({ x0: m.x - 34, x1: m.x + 34, y0: m.y - 12, y1: m.y + 12 }); });
+  spTblLayout(null).forEach(t => o.push({ x0: t.x, x1: t.x + t.w, y0: t.y, y1: t.y + t.h }));
   if (!noTitle) o.push({ x0: SHEET.w - 350, x1: SHEET.w, y0: SHEET.h - 96, y1: SHEET.h });
   return o;
 }
@@ -10550,6 +10567,7 @@ function renderCanvas() {
       g += `<g class="node bpt ${sel ? 'sel' : ''}" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><circle r="14" fill="transparent"/><circle class="shape" r="${BPT_R}"/><text class="lab" x="0" y="-13" text-anchor="middle">${esc(lab(n))}</text></g>`;
     }
   });
+  g += spTablesG(drag && drag.type === 'node' && drag.moved ? drag.id : null);
   // pills + bend handles
   doc.bundles.forEach(b => {
     const mid = lblPt(b), txt = b.len == null ? 'set length' : lenStr(b.len), pw = txt.length * 6.8 + 14, sel = selB && selB.id === b.id;
@@ -10900,6 +10918,40 @@ function editLength(bid, thenNext) {
 function aliasPrompt(nid) {
   const n = nodeById(doc, nid); const sc = toScreen(n);
   inlineEdit({ x: sc.x, y: sc.y - 30 }, n.alias || '', v => { v = v.trim(); if (v !== (n.alias || '')) commit(() => { const q = nodeById(doc, nid); if (v) q.alias = v; else delete q.alias; }); afterAlias(nid); }, { wide: true, label: 'Alias, for example Coil 1' });
+}
+/* Splice connection tables: one per splice, listing every wire that goes into it (colour, wire, where the other end goes, gauge).
+   Hosted splices that share a spot (one hexagon with a count) get their tables stacked on the side of the hexagon that faces away from its host.
+   n.to moves a table off its default spot, n.hideTable hides it, and the sheet's "Conn. tables" switch hides them all, the same as for connectors. */
+function spTblLayout(skip) {
+  const out = new Map(); if (doc.settings.showTbl === false) return out;
+  const atN = nodesAtWires();
+  const mk = n => {
+    if (n.hideTable) return null; const uses = atN.get(n.id) || []; if (!uses.length) return null;
+    const rows = uses.slice().sort((a, b) => String(a.other).localeCompare(String(b.other), undefined, { numeric: true }) || String(a.w.ref).localeCompare(String(b.w.ref), undefined, { numeric: true }));
+    const title = lab(n) + ' · ' + rows.length + (rows.length === 1 ? ' wire' : ' wires'), hasG = rows.some(r => r.w.gauge), oL = Math.max(...rows.map(r => String(r.w.ref).length + 3 + String(r.other).length));
+    return { n, rows, title, hasG, w: Math.round(Math.max(title.length * 6.3 + 14, 32 + oL * 6 + (hasG ? 30 : 0) + 8)), h: 18 + rows.length * 15 + 3 };
+  };
+  const inGroup = new Set();
+  spliceGroups(skip || null).forEach(grp => {
+    grp.forEach(q => inGroup.add(q.id)); const items = grp.map(mk).filter(Boolean); if (!items.length) return;
+    const lead = grp[0], hh = nodeById(doc, lead.host), conn = hh.kind === 'connector', ox = lead.x - hh.x, oy = lead.y - hh.y, k = grp.length, rowsN = k + (conn ? 1 : 0);
+    const side = conn ? 'down' : Math.abs(oy) >= Math.abs(ox) * 0.6 ? (oy < 0 ? 'up' : 'down') : (ox > 0 ? 'right' : 'left');
+    const nameW = Math.max(...grp.map(q => lab(q).length)) * 5.5, H = items.reduce((a, it) => a + it.h, 0) + 6 * (items.length - 1);
+    let y = side === 'down' ? lead.y + 28 + (rowsN - 1) * 11 + 8 : side === 'up' ? lead.y - 22 - (rowsN - 1) * 11 - 12 - H : lead.y - H / 2;
+    items.forEach(it => {
+      const o = tblOff(it.n), x = side === 'down' || side === 'up' ? lead.x - it.w / 2 : side === 'right' ? lead.x + 22 + nameW + 8 : lead.x - 22 - nameW - 8 - it.w;
+      it.x = Math.round(x + o.dx); it.y = Math.round(y + o.dy); y += it.h + 6; out.set(it.n.id, it);
+    });
+  });
+  doc.nodes.forEach(n => { if (n.kind !== 'splice' || inGroup.has(n.id)) return; const it = mk(n); if (!it) return; const o = tblOff(n); it.x = Math.round(n.x + 22 + o.dx); it.y = Math.round(n.y - it.h / 2 + o.dy); out.set(n.id, it); });
+  return out;
+}
+function spTablesG(skip) {
+  let g = ''; spTblLayout(skip).forEach((t, id) => {
+    g += `<g class="ctbl sptbl" data-tbl="${id}" transform="translate(${t.x} ${t.y})"><rect class="bg" width="${t.w}" height="${t.h}" rx="3"/><text class="pn ttl" x="6" y="12">${esc(t.title)}</text>`
+      + t.rows.map((r, i) => { const [bc, tc] = split(r.w.color), y = 18 + i * 15; return `<line x1="0" x2="${t.w}" y1="${y}" y2="${y}"/><rect x="6" y="${y + 3}" width="18" height="8" rx="2" fill="${hexOf(bc)}" stroke="#333" stroke-width=".6"/>${tc ? `<rect x="11" y="${y + 3}" width="6" height="8" fill="${hexOf(tc)}"/>` : ''}<text x="30" y="${y + 11}">${esc(r.w.ref)} → ${esc(r.other)}</text>${r.w.gauge ? `<text class="gg" x="${t.w - 6}" y="${y + 11}" text-anchor="end">${esc(r.w.gauge)}</text>` : ''}`; }).join('') + `</g>`;
+  });
+  return g;
 }
 /* Where a connector's connection table sits on the sheet (the same place the drawing puts it), or null when it is not showing. */
 function tblRect(n) {
@@ -11746,8 +11798,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 108;
-const APP_NOTES = ["Export all projects: one file with every project and your parts library (Projects, then Export all projects)","Import that file in the signed-in version and press Share all to move every project into the company in one step","Installs as a program and updates are offered, never forced","Company sharing with sign-in, invite codes, version history and conflict protection"];
+const APP_BUILD = 109;
+const APP_NOTES = ["Splices now have connection tables on the Top Level sheet listing every wire in the splice","Splices also get their own cards on the Connection Cards sheet and in its PDF","Splice tables can be dragged, hidden one at a time (right-click) and switched with the Conn. tables button","Move all your projects into the company in one step (Export all projects, then Import and Share all)"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13252,6 +13304,7 @@ function canvasCtx(e) {
   }
   if (h.tbl && !h.node) {
     const n = nodeById(doc, h.tbl.dataset.tbl);
+    if (n.kind === 'splice') { showMenu([{ label: 'Put table back beside the splice', off: !n.to, fn: () => commit(() => { delete n.to; }) }, { label: 'Hide this splice table', fn: () => commit(() => { n.hideTable = true; }) }, { label: 'Hide all connection tables', fn: () => commit(() => { doc.nodes.forEach(x => { x.hideTable = true; }); }) }], x, y); return; }
     showMenu([{ label: 'Bump pins…', fn: () => bumpDialog(n.id) }, { label: 'Put table back beside the connector', off: !n.to, fn: () => commit(() => { delete n.to; }) }, { label: 'Hide this connection table', fn: () => commit(() => { n.hideTable = true; }) }, { label: 'Hide all connection tables', fn: () => commit(() => { doc.nodes.forEach(x => { x.hideTable = true; }); }) }], x, y); return;
   }
   if (h.bend) {
@@ -13281,6 +13334,7 @@ function canvasCtx(e) {
     if (n.kind === 'connector') items.push({ label: 'Add mate on new drawing…', fn: () => mateDialog(id) }, { label: 'Pin chart…', fn: () => pinChartDlg(id) });
     if (n.kind === 'connector') items.push({ label: n.alias ? 'Edit alias (' + n.alias + ')…' : 'Set alias…', fn: () => aliasPrompt(id) });
     if (n.kind === 'connector') items.push({ label: 'Bump pins…', fn: () => bumpDialog(n.id) }, { label: layVisible(n) ? 'Hide pin layout card' : 'Show pin layout card', fn: () => commit(() => { if (layVisible(n)) n.lay = false; else { n.lay = true; doc.settings.showLay = true; } }) }, { label: 'Edit pin layout…', fn: () => layoutDialog(n.id) }, { label: n.hideTable ? 'Show connection table' : 'Hide connection table', fn: () => commit(() => { n.hideTable = !n.hideTable; }) }, { label: 'Change part…', fn: () => libDialog('swap', null, id, 'conn') });
+    if (n.kind === 'splice') items.push({ label: n.hideTable ? 'Show splice table' : 'Hide splice table', fn: () => commit(() => { n.hideTable = !n.hideTable; }) });
     if (n.kind === 'splice') items.push({ label: n.host ? 'Detach (make it loose, to move it)' : 'Loose: drag it onto a connector or merge', off: !n.host, fn: () => detachSplice(id) });
     if ((n.kind === 'connector' || n.kind === 'branch') && !tmIs(n)) { const bs = bxShape(n), has = bs !== 'none' && (n.kind === 'branch' || !!bootsFor(doc, R).used.find(x => x.node.id === id) || bxExtended(n)); items.push({ label: has ? 'Change boot…' : 'Add boot…', fn: () => bootPickDlg(id) }); }
     if (n.kind !== 'splice') items.push({ label: 'Add splice ' + (n.kind === 'connector' ? 'behind this connector' : 'in this merge'), fn: () => addSpliceAt(id) });

@@ -1,15 +1,26 @@
 {
- "build": 108,
- "released": "2026-12-07",
+ "build": 109,
+ "released": "2026-12-10",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Export all projects: one file with every project and your parts library (Projects, then Export all projects)",
-  "Import that file in the signed-in version and press Share all to move every project into the company in one step",
-  "Installs as a program and updates are offered, never forced",
-  "Company sharing with sign-in, invite codes, version history and conflict protection"
+  "Splices now have connection tables on the Top Level sheet listing every wire in the splice",
+  "Splices also get their own cards on the Connection Cards sheet and in its PDF",
+  "Splice tables can be dragged, hidden one at a time (right-click) and switched with the Conn. tables button",
+  "Move all your projects into the company in one step (Export all projects, then Import and Share all)"
  ],
  "history": [
+  {
+   "build": 109,
+   "date": "2026-12-10",
+   "notes": [
+    "Splices now have connection tables on the Top Level sheet listing every wire in the splice",
+    "Splices also get their own cards on the Connection Cards sheet and in its PDF",
+    "Splice tables can be dragged, hidden one at a time (right-click) and switched with the Conn. tables button",
+    "Move all your projects into the company in one step (Export all projects, then Import and Share all)"
+   ],
+   "required": false
+  },
   {
    "build": 108,
    "date": "2026-12-07",

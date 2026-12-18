@@ -6278,7 +6278,7 @@ function pdfDrawSvg(pg, root, box, vb, skipFn) {
 /* PDF export of a harness package: cover, top level drawing, wiring diagram, tables, cross sections, build sheet.
    Uses pdfw.js (writer) and pdfsvg.js (SVG to vector converter). Needs the app globals (doc, R, S, ...) when called. */
 const PDF_PAGES = { letter: [792, 612, 'Letter, 11 x 8.5 in'], tabloid: [1224, 792, 'Tabloid, 17 x 11 in'], a4: [842, 595, 'A4'], a3: [1191, 842, 'A3'] };
-const PDF_SECTIONS = [['cover', 'Cover sheet with summary'], ['proj', 'Project page: harnesses and linked connectors'], ['top', 'Top level drawing'], ['dg', 'Wiring diagram'], ['wires', 'Wiring table'], ['xs', 'Cross sections (bundle layups and DR-25 sleeves)'], ['cc', 'Connection cards (one per connector)'], ['d3', '3D view (picture of the harness as routed)'], ['cut', 'Cutlist'], ['bom', 'Bill of materials'], ['build', 'Build sheet: contacts by pin'], ['checks', 'Rule checker findings']];
+const PDF_SECTIONS = [['cover', 'Cover sheet with summary'], ['proj', 'Project page: harnesses and linked connectors'], ['top', 'Top level drawing'], ['tv', 'Clean top view (outline drawing)'], ['dg', 'Wiring diagram'], ['wires', 'Wiring table'], ['xs', 'Cross sections (bundle layups and DR-25 sleeves)'], ['cc', 'Connection cards (one per connector)'], ['d3', '3D view (picture of the harness as routed)'], ['cut', 'Cutlist'], ['bom', 'Bill of materials'], ['build', 'Build sheet: contacts by pin'], ['checks', 'Rule checker findings']];
 const PDF_INK = [26, 35, 45], PDF_DIM = [110, 122, 134], PDF_RULE = [205, 211, 218], PDF_HEAD = [231, 236, 241], PDF_ZEB = [246, 248, 250];
 function pdfRgb(hex) { const m = String(hex).match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [184, 190, 197]; }
 function pdfEllipsize(s, w, font, size) {
@@ -6480,6 +6480,12 @@ function pdfExport(opt) {
         }
         const pg = newPage('Top level drawing', portrait); S.pdfTop = { vb, s: Math.min(tbox.w / vb.w, tbox.h / vb.h), portrait, raw: !!opt.rawTop, pill: (() => { const g = world.querySelector('g.lenpill'); return g ? +((g.getAttribute('transform') || '').match(/scale\(([\d.]+)\)/) || [0, 1])[1] : 1; })() }; pdfDrawSvg(pg, world, tbox, vb, c => c.id === 'ov' || (!opt.rawTop && (c.classList.contains('sheet-bg') || c.classList.contains('sheet-frame') || (c.tagName.toLowerCase() === 'rect' && !c.getAttribute('class'))))); } }
     }
+    /* clean top view */
+    if (want.has('tv')) {
+      const tv = tvBuild(doc, R, { pn: S.tvPn !== false });
+      if (tv.count) { host.innerHTML = tv.svg; const sv = host.firstElementChild, vb = sv.viewBox.baseVal, port = vb.height > vb.width * 1.05, pg = newPage('Clean top view', port), pw = port ? PH : PW, ph = port ? PW : PH;
+        pdfDrawSvg(pg, sv, { x: M, y: TOP - 6, w: pw - 2 * M, h: ph - M - 16 - (TOP - 6) }, { x: vb.x, y: vb.y, w: vb.width, h: vb.height }); }
+    }
     /* wiring diagram */
     if (want.has('dg')) {
       const r = dgBuild(doc, R, { lengths: opt.lengths !== false });
@@ -6672,7 +6678,7 @@ function pgSvg(rep, cards, box, forPdf) {
       <text class="pgname" x="14" y="21">${esc(pgTrim(c.d.name || c.h.name, 30))}</text><text class="pgsub" x="14" y="38">${esc(pgTrim(c.sub || 'No drawing number yet', 44))}</text>${c.cur && !forPdf ? `<text class="pgcur" x="${c.w - 14}" y="21" text-anchor="end">open</text>` : ''}</g>
       ${rows}<text class="pgsub" x="14" y="${c.ht - 9}">${c.conns} connector${c.conns === 1 ? '' : 's'} · ${c.wires} wire${c.wires === 1 ? '' : 's'}</text></g>`;
   }).join('');
-  return `<svg id="pgsvg" xmlns="http://www.w3.org/2000/svg" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" ${forPdf ? `width="${box.w}" height="${box.h}"` : `style="width:100%;height:auto;max-height:64vh;min-height:${Math.min(box.h, 260)}px" preserveAspectRatio="xMidYMin meet"`} role="img" aria-label="Harnesses in this project and the connectors that join them">${lines}${dis}${marks}</svg>`;
+  return `<svg id="pgsvg" xmlns="http://www.w3.org/2000/svg" viewBox="${(!forPdf && S.pgv ? S.pgv : box).x} ${(!forPdf && S.pgv ? S.pgv : box).y} ${(!forPdf && S.pgv ? S.pgv : box).w} ${(!forPdf && S.pgv ? S.pgv : box).h}" data-box="${box.x} ${box.y} ${box.w} ${box.h}" ${forPdf ? `width="${box.w}" height="${box.h}"` : `style="width:100%;height:64vh;min-height:300px;touch-action:none" preserveAspectRatio="xMidYMin meet"`} role="img" aria-label="Harnesses in this project and the connectors that join them">${lines}${dis}${marks}</svg>`;
 }
 
 /* ---- page ---- */
@@ -6686,6 +6692,7 @@ function pgPairRow(g, pr, i) {
     <td class="pgbtns">${btns}<button class="btn sm" data-act="pjopen" data-h="${pr.a.hid}" data-n="${pr.a.nid}">Open ${esc(pgTrim(pr.a.hname, 14))}</button><button class="btn sm" data-act="pjopen" data-h="${pr.b.hid}" data-n="${pr.b.nid}">Open ${esc(pgTrim(pr.b.hname, 14))}</button></td></tr>`;
 }
 function projectPageHtml() {
+  { const pp = libProject(lib); if (S.pgvP !== pp.id) { S.pgv = null; S.pgvP = pp.id; } }
   const p = libProject(lib), rep = linkReport(), cards = pgCards(rep), box = pgBox(cards, 90), nmCount = libNameMatches(p, h => projDocOf(p, h)).length;
   const pairs = []; rep.groups.forEach(g => g.pairs.forEach((pr, i) => pairs.push([g, pr, i])));
   const singles = rep.groups.filter(g => g.status === 'single'), bad = rep.errors, wr = rep.warns;
@@ -6697,7 +6704,7 @@ function projectPageHtml() {
     const nl = c.rows.filter(r => r.g.status !== 'single').length;
     return `<tr><td><b>${esc(d.name)}</b>${c.cur ? ' <span class="tag">open</span>' : ''}</td><td>${esc(meta.no || '')}</td><td>${esc(meta.rev || '')}</td><td class="n">${c.conns}</td><td class="n">${nl}</td><td class="n">${c.wires}</td><td class="n">${bulkStr(tot / 12)}</td><td><span class="pill ${er ? 'bad' : wa ? 'warn' : 'ok'}">${er ? er + ' errors' : wa ? wa + ' warnings' : 'No errors'}</span></td><td><button class="btn sm" data-act="pjopen" data-h="${c.h.id}">Open</button></td></tr>`;
   }).join('');
-  return `<div class="tbar"><b>Project page</b><span class="hint">${esc(p.name)}: ${p.harnesses.length} harness${p.harnesses.length === 1 ? '' : 'es'}, ${rep.linked} linked connector${rep.linked === 1 ? '' : 's'}. Drag a card to move it. Click a connector to open it.</span><span class="sp"></span><button class="btn sm primary" data-act="addh">Add harness…</button><button class="btn sm" data-act="pjpair" title="Give two connectors one alias so their pinouts are checked">Link two connectors…</button>${nmCount ? `<button class="btn sm" data-act="pjname" title="Give connectors that share a name between harnesses a common alias">Link same-named connectors (${nmCount})</button>` : ''}<button class="btn sm" data-act="pjtidy">Tidy layout</button><button class="btn sm" data-act="pjcopy">Copy links for Excel</button></div>
+  return `<div class="tbar"><b>Project page</b><span class="hint">${esc(p.name)}: ${p.harnesses.length} harness${p.harnesses.length === 1 ? '' : 'es'}, ${rep.linked} linked connector${rep.linked === 1 ? '' : 's'}. Scroll or pinch to zoom, drag the background to move around, drag a card header to move the card, tap a header or a connector to open it.</span><span class="sp"></span><button class="btn sm primary" data-act="addh">Add harness…</button><button class="btn sm" data-act="pjpair" title="Give two connectors one alias so their pinouts are checked">Link two connectors…</button>${nmCount ? `<button class="btn sm" data-act="pjname" title="Give connectors that share a name between harnesses a common alias">Link same-named connectors (${nmCount})</button>` : ''}<button class="btn sm" data-act="pgzi" title="Zoom in">＋</button><button class="btn sm" data-act="pgzo" title="Zoom out">－</button><button class="btn sm" data-act="pgfit" title="Show every harness">Fit</button><button class="btn sm" data-act="pjtidy">Tidy layout</button><button class="btn sm" data-act="pjcopy">Copy links for Excel</button></div>
     <div class="pgpage">${banner}<div class="pgwrap" id="pgwrap">${pgSvg(rep, cards, box)}</div>
     <div class="pglegend"><span><i class="pgk ok"></i>Pinouts match</span><span><i class="pgk warn"></i>Check (function text or contact gender differ)</span><span><i class="pgk error"></i>Mismatch (pins or shell / insert differ)</span><span><i class="pgk single"></i>Alias used in one harness only</span></div>
     <h4 class="pgh">Linked connectors</h4>${pairs.length ? `<table class="t pgt2"><thead><tr><th>Alias</th><th>Harness A</th><th>Harness B</th><th>Pinout check</th><th></th></tr></thead><tbody>${pairs.map(x => pgPairRow(...x)).join('')}</tbody></table>` : '<p class="hint">Nothing linked yet.</p>'}
@@ -6762,25 +6769,60 @@ function linkBox(n) {
 /* ---- dragging the cards ---- */
 let pgDrag = null;
 function pgPointerDown(e) {
-  const hd = e.target.closest && e.target.closest('[data-prj="drag"]'); if (!hd || S.page !== 'project') return;
+  const hd = e.target.closest && e.target.closest('[data-prj="drag"]'); if (!hd || S.page !== 'project') return; if (pgPtr.size > 1) return;
   const svg = $('#pgsvg'); if (!svg) return; const ctm = svg.getScreenCTM(); if (!ctm) return;
   const p = libProject(lib), rep = linkReport(), cards = pgCards(rep), c = cards.find(x => x.h.id === hd.dataset.h); if (!c) return;
   const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(ctm.inverse());
-  pgDrag = { id: c.h.id, dx: q.x - c.x, dy: q.y - c.y, rep, cards, box: pgBox(cards, 90), moved: false, p };
+  pgDrag = { id: c.h.id, dx: q.x - c.x, dy: q.y - c.y, rep, cards, box: pgBox(cards, 90), moved: false, p, sx: e.clientX, sy: e.clientY };
   e.preventDefault();
 }
 function pgPointerMove(e) {
-  if (!pgDrag) return; const svg = $('#pgsvg'); if (!svg) return; const ctm = svg.getScreenCTM(); if (!ctm) return;
+  if (!pgDrag) return; if (!pgDrag.moved && Math.hypot(e.clientX - pgDrag.sx, e.clientY - pgDrag.sy) < 6) return; const svg = $('#pgsvg'); if (!svg) return; const ctm = svg.getScreenCTM(); if (!ctm) return;
   const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(ctm.inverse());
   const c = pgDrag.cards.find(x => x.h.id === pgDrag.id); const bx = pgDrag.box; c.x = Math.round(Math.max(bx.x + 10, Math.min(bx.x + bx.w - c.w - 10, q.x - pgDrag.dx)) / 10) * 10; c.y = Math.round(Math.max(bx.y + 10, Math.min(bx.y + bx.h - c.ht - 10, q.y - pgDrag.dy)) / 10) * 10;
   pgDrag.p.pg = pgDrag.p.pg || {}; pgDrag.p.pg[c.h.id] = { x: c.x, y: c.y }; pgDrag.moved = true;
   const wrap = $('#pgwrap'); if (wrap) wrap.innerHTML = pgSvg(pgDrag.rep, pgDrag.cards, pgDrag.box);
 }
-function pgPointerUp() { if (!pgDrag) return; const moved = pgDrag.moved; pgDrag = null; if (moved) { save(true); render(); } }
+function pgPointerUp(e) {
+  if (e && pgPtr.has(e.pointerId)) { pgPtr.delete(e.pointerId); if (pgPtr.size < 2) pgPinch = null; if (!pgPtr.size) pgPan = null; }
+  if (!pgDrag) return; const moved = pgDrag.moved, id = pgDrag.id; pgDrag = null;
+  if (moved) { save(true); render(); } else if (e && e.type === 'pointerup') pgOpen(id);
+}
+/* ---- zoom and move around the drawing (wheel, pinch, + / - / Fit, drag the background) ---- */
+const pgPtr = new Map(); let pgPan = null, pgPinch = null;
+function pgBoxOf(svg) { const b = String(svg.dataset.box || '').split(' ').map(Number); return { x: b[0], y: b[1], w: b[2], h: b[3] }; }
+function pgViewOf(svg) { const v = svg.viewBox.baseVal; return { x: v.x, y: v.y, w: v.width, h: v.height }; }
+function pgSetView(svg, v) { S.pgv = v; svg.setAttribute('viewBox', v.x + ' ' + v.y + ' ' + v.w + ' ' + v.h); }
+/* zoom by factor f keeping the point under client (cx, cy) where it is */
+function pgZoomAt(f, cx, cy) {
+  const svg = $('#pgsvg'); if (!svg) return; const ctm = svg.getScreenCTM(); if (!ctm) return;
+  const full = pgBoxOf(svg), v = pgViewOf(svg), pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; const q = pt.matrixTransform(ctm.inverse());
+  const nw = Math.max(90, Math.min(full.w * 1.6, v.w / f)), f2 = v.w / nw, nh = v.h / f2;
+  pgSetView(svg, { x: q.x - (q.x - v.x) / f2, y: q.y - (q.y - v.y) / f2, w: nw, h: nh });
+}
+function pgZoomBtn(f) { const svg = $('#pgsvg'); if (!svg) return; const r = svg.getBoundingClientRect(); pgZoomAt(f, r.left + r.width / 2, r.top + r.height / 2); }
+function pgFitView() { const svg = $('#pgsvg'); if (!svg) return; S.pgv = null; const b = pgBoxOf(svg); svg.setAttribute('viewBox', b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h); }
+function pgPanBy(dxPx, dyPx) { const svg = $('#pgsvg'); if (!svg) return; const ctm = svg.getScreenCTM(); if (!ctm) return; const v = pgViewOf(svg); pgSetView(svg, { x: v.x - dxPx / ctm.a, y: v.y - dyPx / ctm.d, w: v.w, h: v.h }); }
+document.addEventListener('pointerdown', e => {
+  if (S.page !== 'project') return; const svg = e.target.closest && e.target.closest('#pgsvg'); if (!svg) return;
+  pgPtr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pgPtr.size === 2) { pgDrag = null; pgPan = null; const [a, b] = [...pgPtr.values()]; pgPinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; return; }
+  if (!e.target.closest('.pgc')) { pgPan = { x: e.clientX, y: e.clientY }; svg.style.cursor = 'grabbing'; }
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!pgPtr.has(e.pointerId)) return; pgPtr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pgPinch && pgPtr.size >= 2) { const [a, b] = [...pgPtr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if (pgPinch.d > 0 && d > 0) pgZoomAt(d / pgPinch.d, mx, my); pgPanBy(mx - pgPinch.mx, my - pgPinch.my); pgPinch = { d, mx, my }; return; }
+  if (pgPan && !pgDrag) { pgPanBy(e.clientX - pgPan.x, e.clientY - pgPan.y); pgPan = { x: e.clientX, y: e.clientY }; }
+});
+document.addEventListener('wheel', e => {
+  if (S.page !== 'project' || !(e.target.closest && e.target.closest('#pgsvg'))) return; e.preventDefault();
+  pgZoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
+}, { passive: false });
 document.addEventListener('pointerdown', pgPointerDown);
 window.addEventListener('pointermove', pgPointerMove);
 window.addEventListener('pointerup', pgPointerUp);
 window.addEventListener('pointercancel', pgPointerUp);
+window.addEventListener('pointerup', () => { const sv = $('#pgsvg'); if (sv) sv.style.cursor = ''; });
 
 /* Devices page (v46). A page of its own, like the Project page: a device list on the left, the device editor on the right.
    Define connectors, pins and what each pin does, part numbers and seals; look the device over and press "Mark verified" so the
@@ -7358,6 +7400,9 @@ function ccAct(a, el) {
     case 'ccphotodel': commit(() => { const n = nodeById(doc, el.dataset.id); if (n) delete n.photo; }); return true;
     case 'ccpdf': pdfSave({ size: (S.pdfOpt && S.pdfOpt.size) || 'letter', sections: ['cc'], lengths: true }, '_connection-cards'); return true;
     case 'showcc': S.page = null; S.sheet = 'cc'; render(); return true;
+    case 'tvpdf': pdfSave({ size: (S.pdfOpt && S.pdfOpt.size) || 'letter', sections: ['tv'], lengths: true }, '_top-view'); return true;
+    case 'tvsvg': { const r = tvBuild(doc, R, { pn: S.tvPn !== false }); if (r.count) saveFile(libFileName(doc.name + '_top-view', '.svg'), new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml').then(ok => toast(ok ? 'Picture saved.' : 'The picture was not saved.', !ok)); return true; }
+    case 'tvpn': S.tvPn = !!el.checked; render(); return true;
   }
   return false;
 }
@@ -10343,7 +10388,7 @@ function xsSheetHtml() {
 
 /* ---------- render: sheet tabs and tables ---------- */
 function renderTabs() {
-  const tabs = [['top', 'Top Level'], ['dg', 'Wiring Diagram'], ['3d', '3D View'], ['wires', 'Wiring Table'], ['xs', 'Cross Sections'], ['cc', 'Connection Cards'], ['cut', 'Cutlist'], ['bom', 'Bill of Materials'], ['lab', 'Labels'], ['price', 'Pricing']];
+  const tabs = [['top', 'Top Level'], ['dg', 'Wiring Diagram'], ['3d', '3D View'], ['wires', 'Wiring Table'], ['xs', 'Cross Sections'], ['cc', 'Connection Cards'], ['tv', 'Clean Top View'], ['cut', 'Cutlist'], ['bom', 'Bill of Materials'], ['lab', 'Labels'], ['price', 'Pricing']];
   $('#stabs').innerHTML = tabs.map(([k, l]) => `<button class="stab" role="tab" data-act="sh:${k}" aria-selected="${S.sheet === k && !S.page}">${l}</button>`).join('');
 }
 /* The diagram is a set of numbered sheets drawn side by side in one picture, like the pages of a manual. S.dgSheet is the sheet last navigated to. */
@@ -10404,7 +10449,77 @@ function dgApply() {
   const refs = [...net.wires].map(id => (doc.wires.find(x => x.id === id) || {}).ref).filter(Boolean);
   t.textContent = 'Tracing ' + w.ref + ': ' + endLabel(w.fromN, w.fromP) + ' to ' + endLabel(w.toN, w.toP) + (net.wires.size > 1 ? '. Joined through ' + [...net.splices].map(nm).join(', ') + ' with ' + refs.filter(r => r !== w.ref).join(', ') : '') + '. Esc clears.';
 }
+/* ---- Clean top view: the top level drawing as a tidy outline printout (thin black lines, plain connector symbols, underlined names,
+   branch lengths and a title block), laid out where the parts sit on the Top Level sheet. Built as one SVG string, like the wiring diagram. ---- */
+const TV_FONT = 'Arial, Helvetica, sans-serif';
+function tvLen(v) { return v == null ? '' : (isMetric() ? lenStr(v) : lenNum(v) + '"'); }
+function tvBuild(d, r, o) {
+  o = o || {}; try { layoutSplices(null); } catch (e) { /* positions stay as saved */ }
+  const per = r && r.perBundle ? r.perBundle : new Map(), meta = d.meta || {}, X = esc, t = (x, y, s, a) => `<text x="${roundTo(x, 1)}" y="${roundTo(y, 1)}"${a && a.anchor ? ` text-anchor="${a.anchor}"` : ''} font-family="${TV_FONT}" font-size="${(a && a.size) || 11}"${a && a.bold ? ' font-weight="700"' : ''} fill="${(a && a.fill) || '#111'}">${X(s)}</text>`;
+  const bundles = d.bundles.filter(b => nodeById(d, b.a) && nodeById(d, b.b)), pts = []; let body = '', lines = '', lens = '';
+  const grow = (x, y, w, h) => pts.push({ x0: x, y0: y, x1: x + w, y1: y + h });
+  /* branches: thin black lines; thick ones (many wires) are drawn as an outline */
+  bundles.forEach(b => {
+    const p = bundlePts(b), n = (per.get(b.id) || []).length, w = n ? Math.min(7, 1.5 + 1.15 * Math.sqrt(n)) : 1.5, dd = path(p);
+    lines += `<path d="${dd}" fill="none" stroke="#111" stroke-width="${roundTo(Math.max(1.4, w * 0.85), 1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    p.forEach(q => grow(q.x - 4, q.y - 4, 8, 8));
+    const txt = tvLen(b.len); if (txt) { const m = lblPt(b), bw = txt.length * 6.1 + 8; lens += `<rect x="${roundTo(m.x - bw / 2, 1)}" y="${roundTo(m.y - 7.5, 1)}" width="${roundTo(bw, 1)}" height="15" fill="#fff"/>` + t(m.x, m.y + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(m.x - bw / 2, m.y - 8, bw, 16); }
+  });
+  /* connection points */
+  const dirOf = n => { const b = bundles.find(q => q.a === n.id || q.b === n.id); if (!b) return { x: 0, y: 1 }; const q = adjPt(b, n.id), dx = q.x - n.x, dy = q.y - n.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
+  const hexP = (x, y, k) => `M${roundTo(x - 7.5 * k, 1)} ${roundTo(y - 13 * k, 1)}H${roundTo(x + 7.5 * k, 1)}L${roundTo(x + 15 * k, 1)} ${roundTo(y, 1)} ${roundTo(x + 7.5 * k, 1)} ${roundTo(y + 13 * k, 1)}H${roundTo(x - 7.5 * k, 1)}L${roundTo(x - 15 * k, 1)} ${roundTo(y, 1)}z`;
+  const sgLead = new Map(); spliceGroups(null).forEach(gp => gp.forEach(q => sgLead.set(q.id, gp)));
+  d.nodes.forEach(n => {
+    if (n.kind === 'connector') {
+      const g = geom(n), dr = dirOf(n), horiz = Math.abs(dr.x) > Math.abs(dr.y), sil = g.sil || { t: 'rect', w: 48, h: 36 };
+      let bw = sil.w, bh = sil.h; if (sil.t !== 'circle' && horiz !== (bw < bh)) { const q = bw; bw = bh; bh = q; }
+      if (sil.t !== 'circle') { bw = Math.max(bw, 26); bh = Math.max(bh, 26); }
+      const x = n.x, y = n.y, pn = pinList(n).length, k = Math.min(pn, 24); let dots = '';
+      if (sil.t === 'circle') { const rr = bw / 2; body += `<circle cx="${x}" cy="${y}" r="${roundTo(rr, 1)}" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="${roundTo(rr - 4, 1)}" fill="none" stroke="#111" stroke-width="0.8"/>`; bh = bw; }
+      else body += `<rect x="${roundTo(x - bw / 2, 1)}" y="${roundTo(y - bh / 2, 1)}" width="${roundTo(bw, 1)}" height="${roundTo(bh, 1)}" rx="4" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="${roundTo(x - bw / 2 + 4, 1)}" y="${roundTo(y - bh / 2 + 4, 1)}" width="${roundTo(bw - 8, 1)}" height="${roundTo(bh - 8, 1)}" rx="2" fill="none" stroke="#111" stroke-width="0.8"/>`;
+      if (k) { const iw = Math.max(8, bw - 16), ih = Math.max(8, bh - 16), cols = Math.max(1, Math.min(k, Math.round(Math.sqrt(k * iw / ih)))), rows = Math.ceil(k / cols); for (let i = 0; i < k; i++) { const cx = x - iw / 2 + (cols === 1 ? iw / 2 : (i % cols) * iw / (cols - 1)), cy = y - ih / 2 + (rows === 1 ? ih / 2 : Math.floor(i / cols) * ih / (rows - 1)); dots += `<circle cx="${roundTo(cx, 1)}" cy="${roundTo(cy, 1)}" r="1.7" fill="#111"/>`; } body += dots; }
+      /* names go on the side away from the branch */
+      const l1 = lab(n), l2 = pgTrim(n.devName || (n.alias && n.alias !== n.name ? n.name : ''), 26), l3 = o.pn === false ? '' : (n.pn || ''), ls = [l1, l2, l3].filter(Boolean), lh = 13;
+      const sz = [12.5, 10.5, 9], fl = ['#111', '#111', '#555'];
+      const draw = (i, tx, ty, anc) => { let s = t(tx, ty, ls[i], { anchor: anc, size: sz[[l1, l2, l3].indexOf(ls[i]) < 0 ? i : i], bold: i === 0, fill: fl[i] }); if (i === 0) { const w = String(ls[0]).length * 7, x0 = anc === 'middle' ? tx - w / 2 : anc === 'end' ? tx - w : tx; s += `<line x1="${roundTo(x0, 1)}" x2="${roundTo(x0 + w, 1)}" y1="${roundTo(ty + 2.5, 1)}" y2="${roundTo(ty + 2.5, 1)}" stroke="#111" stroke-width="0.9"/>`; } return s; };
+      let tx, anc, y0;
+      if (horiz) { tx = dr.x > 0 ? x - bw / 2 - 7 : x + bw / 2 + 7; anc = dr.x > 0 ? 'end' : 'start'; y0 = y - (ls.length - 1) * lh / 2 + 4; ls.forEach((_, i) => { body += draw(i, tx, y0 + i * lh, anc); }); const tw = Math.max(...ls.map(q => String(q).length)) * 6.4 + 8; grow(anc === 'end' ? tx - tw : tx, y - 24, tw, 48); }
+      else if (dr.y > 0) { y0 = y - bh / 2 - 8 - (ls.length - 1) * lh; ls.forEach((_, i) => { body += draw(i, x, y0 + i * lh, 'middle'); }); const tw = Math.max(...ls.map(q => String(q).length)) * 6.4 + 8; grow(x - tw / 2, y0 - 12, tw, ls.length * lh + 14); }
+      else { y0 = y + bh / 2 + 15; ls.forEach((_, i) => { body += draw(i, x, y0 + i * lh, 'middle'); }); const tw = Math.max(...ls.map(q => String(q).length)) * 6.4 + 8; grow(x - tw / 2, y + bh / 2, tw, ls.length * lh + 14); }
+      grow(x - bw / 2 - 2, y - bh / 2 - 2, bw + 4, bh + 4);
+    } else if (n.kind === 'splice') {
+      const hh = n.host && nodeById(d, n.host), grp = sgLead.get(n.id);
+      if (grp && grp[0] !== n) return;
+      const names = grp ? grp.map(lab) : [lab(n)];
+      if (hh && hh.kind === 'connector') { const gm = geom(hh); body += `<line x1="${n.x}" y1="${n.y}" x2="${roundTo(Math.max(hh.x - gm.w / 2, Math.min(hh.x + gm.w / 2, n.x)), 1)}" y2="${roundTo(Math.max(hh.y - gm.h / 2, Math.min(hh.y + gm.h / 2, n.y)), 1)}" stroke="#111" stroke-width="1" stroke-dasharray="3 2"/>`; }
+      body += `<path d="${hexP(n.x, n.y, 0.8)}" fill="#fff" stroke="#111" stroke-width="1.4"/>`;
+      if (names.length > 1) body += t(n.x, n.y + 3.5, String(names.length), { anchor: 'middle', size: 10, bold: true });
+      names.forEach((nm, i) => { body += t(n.x, n.y + 26 + i * 11, nm, { anchor: 'middle', size: 10.5, bold: true }); });
+      grow(n.x - 14, n.y - 12, 28, 30 + names.length * 11);
+    } else {
+      body += `<circle cx="${n.x}" cy="${n.y}" r="4" fill="#111"/>`; grow(n.x - 5, n.y - 5, 10, 10);
+    }
+  });
+  if (!pts.length) return { svg: '', w: 0, h: 0, count: 0 };
+  let x0 = Math.min(...pts.map(q => q.x0)) - 40, y0 = Math.min(...pts.map(q => q.y0)) - 30, x1 = Math.max(...pts.map(q => q.x1)) + 40, y1 = Math.max(...pts.map(q => q.y1)) + 36;
+  /* title block, top right (above the drawing), like a drawing sheet */
+  const TW = 330, TH = 96; if (x1 - x0 < TW + 60) { const c = (x0 + x1) / 2; x0 = c - (TW + 60) / 2; x1 = c + (TW + 60) / 2; }
+  const ty = y0 - TH - 14, tx = x1 - TW - 6, today = o.date || new Date().toISOString().slice(0, 10), rows = [['Date', today, 'Revision', meta.rev || ''], ['Customer', meta.customer || '', null], ['Description', meta.vehicle ? d.name + ' · ' + meta.vehicle : d.name, null], ['Part Number', meta.no || '', null]];
+  let tb = `<rect x="${tx}" y="${ty}" width="${TW}" height="${TH}" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="${tx}" y="${ty}" width="${TW}" height="38" fill="#fff" stroke="#111" stroke-width="1.6"/>` + t(tx + TW / 2, ty + 27, pgTrim(d.name, 48), { anchor: 'middle', size: Math.max(11, Math.min(22, Math.floor(560 / Math.max(1, Math.min(48, String(d.name).length))))), bold: true });
+  rows.forEach((rw, i) => { const yy = ty + 38 + i * 14.5; tb += `<line x1="${tx}" x2="${tx + TW}" y1="${roundTo(yy, 1)}" y2="${roundTo(yy, 1)}" stroke="#111" stroke-width="0.8"/>` + t(tx + 5, yy + 11, rw[0], { size: 10 });
+    if (rw[2] == null) tb += t(tx + TW - 6, yy + 11, pgTrim(rw[1], 40), { anchor: 'end', size: 10, bold: true }); else tb += `<line x1="${tx + 190}" x2="${tx + 190}" y1="${roundTo(yy, 1)}" y2="${roundTo(yy + 14.5, 1)}" stroke="#111" stroke-width="0.8"/>` + t(tx + 130, yy + 11, rw[1], { anchor: 'middle', size: 10, bold: true }) + t(tx + 195, yy + 11, rw[2], { size: 10 }) + t(tx + TW - 6, yy + 11, rw[3], { anchor: 'end', size: 10, bold: true }); });
+  const note = t(x0 + 14, y1 - 6, 'Lengths in ' + (isMetric() ? 'millimetres' : 'inches') + ' · not to scale', { size: 9, fill: '#555' });
+  const top = ty - 14, W = x1 - x0 + 12, H = y1 - top + 12, vx = x0 - 6, vy = top - 6;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" id="tvsvg" viewBox="${roundTo(vx, 1)} ${roundTo(vy, 1)} ${roundTo(W, 1)} ${roundTo(H, 1)}" role="img" aria-label="Clean top view of ${X(d.name)}"><rect x="${roundTo(vx, 1)}" y="${roundTo(vy, 1)}" width="${roundTo(W, 1)}" height="${roundTo(H, 1)}" fill="#fff"/><rect x="${roundTo(vx + 4, 1)}" y="${roundTo(vy + 4, 1)}" width="${roundTo(W - 8, 1)}" height="${roundTo(H - 8, 1)}" fill="none" stroke="#111" stroke-width="1.2"/>${lines}${body}${lens}${tb}${note}</svg>`;
+  return { svg, w: W, h: H, count: d.nodes.length };
+}
+function tvSheetHtml() {
+  const r = tvBuild(doc, R, { pn: S.tvPn !== false }), bar = `<div class="tbar"><b>Clean Top View</b><span class="hint">A tidy outline drawing of the top level layout for printing: plain connector symbols, branch lengths, title block. It follows the positions on the Top Level sheet, so move parts there.</span><span class="sp"></span><label class="chk"><input type="checkbox" data-act="tvpn" ${S.tvPn !== false ? 'checked' : ''}> Part numbers</label><button class="btn sm primary" data-act="tvpdf">Save PDF</button><button class="btn sm" data-act="tvsvg">Save picture (SVG)</button><button class="btn sm" onclick="window.print()">Print</button></div>`;
+  if (!r.count) return bar + '<p class="hint" style="padding:14px">Add connectors and branches on the Top Level sheet and the drawing appears here.</p>';
+  return bar + `<div class="tvwrap" style="padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;margin:8px 12px;overflow:auto">${r.svg.replace('<svg ', '<svg style="width:100%;height:auto;max-height:78vh;display:block" ')}</div>`;
+}
 function tableHtml() {
+  if (S.sheet === 'tv') return tvSheetHtml();
   if (S.sheet === 'dg') return diagramHtml();
   if (S.sheet === 'xs') return xsSheetHtml();
   if (S.sheet === 'cc') return ccSheetHtml();
@@ -11798,8 +11913,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 109;
-const APP_NOTES = ["Splices now have connection tables on the Top Level sheet listing every wire in the splice","Splices also get their own cards on the Connection Cards sheet and in its PDF","Splice tables can be dragged, hidden one at a time (right-click) and switched with the Conn. tables button","Move all your projects into the company in one step (Export all projects, then Import and Share all)"];
+const APP_BUILD = 110;
+const APP_NOTES = ["Project page: zoom with the scroll wheel or pinch, + / - / Fit buttons, drag the background to move around, tap a harness header to open it","New Clean Top View sheet and PDF option: a tidy outline drawing (plain connector symbols, branch lengths, title block) for printing","Splices have connection tables and their own connection cards"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -12481,7 +12596,10 @@ function act(a, el, e) {
     case 'projpage': if (S.dlg) closeDlg(); S.page = S.page === 'project' ? null : 'project'; render(); if (!S.page && S.sheet === 'top') setTimeout(fit, 0); break;
     case 'pjopen': pgOpen(el.dataset.h, el.dataset.n); break;
     case 'pjsync': pgSync(el.dataset.g, el.dataset.i, el.dataset.dir); break;
-    case 'pjtidy': { const p = libProject(lib); p.pg = {}; save(true); render(); toast('Cards put back in their default places.'); break; }
+    case 'pgzi': pgZoomBtn(1.5); break;
+    case 'pgzo': pgZoomBtn(1 / 1.5); break;
+    case 'pgfit': pgFitView(); break;
+    case 'pjtidy': { S.pgv = null; const p = libProject(lib); p.pg = {}; save(true); render(); toast('Cards put back in their default places.'); break; }
     case 'pjcopy': copyText(pgLinksTsv(), 'Linked connectors'); break;
     case 'tabmenu': tabMenu(el.closest('.htab')); break;
     case 'projmenu': projMenu(el); break;

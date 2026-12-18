@@ -1,15 +1,24 @@
 {
- "build": 109,
- "released": "2026-12-10",
+ "build": 110,
+ "released": "2026-12-18",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Splices now have connection tables on the Top Level sheet listing every wire in the splice",
-  "Splices also get their own cards on the Connection Cards sheet and in its PDF",
-  "Splice tables can be dragged, hidden one at a time (right-click) and switched with the Conn. tables button",
-  "Move all your projects into the company in one step (Export all projects, then Import and Share all)"
+  "Project page: zoom with the scroll wheel or pinch, + / - / Fit buttons, drag the background to move around, tap a harness header to open it",
+  "New Clean Top View sheet and PDF option: a tidy outline drawing (plain connector symbols, branch lengths, title block) for printing",
+  "Splices have connection tables and their own connection cards"
  ],
  "history": [
+  {
+   "build": 110,
+   "date": "2026-12-18",
+   "notes": [
+    "Project page: zoom with the scroll wheel or pinch, + / - / Fit buttons, drag the background to move around, tap a harness header to open it",
+    "New Clean Top View sheet and PDF option: a tidy outline drawing (plain connector symbols, branch lengths, title block) for printing",
+    "Splices have connection tables and their own connection cards"
+   ],
+   "required": false
+  },
   {
    "build": 109,
    "date": "2026-12-10",

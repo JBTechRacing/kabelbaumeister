@@ -3426,7 +3426,11 @@ const aliasKey = a => String(a == null ? '' : a).trim().replace(/\s+/g, ' ').toL
 /* Which group of mated halves a connector belongs to. n.link: not set = follows the alias (same alias, same group); '' = linked to nothing (the user disconnected it);
    any other text = the user paired it by hand, and everything with that same text is one group whatever the aliases say. */
 const linkKey = n => !n ? '' : n.link === '' ? '' : n.link ? 'L:' + aliasKey(n.link) : aliasKey(n.alias);
-const pinKey = p => String(p).trim().toUpperCase();
+/* Pin names are exact: connectors such as MS3470 have both P and p (and AA…HH), which are different cavities. */
+const pinKeyExact = p => String(p).trim();
+const pinKey = pinKeyExact;
+/* Looser matching (case ignored) only when neither pinout has two pins that differ by case only. */
+const pinKeyFor = (...lists) => { const has = l => { const seen = new Set(); return (l || []).some(p => { const k = String(p).trim().toUpperCase(); if (seen.has(k)) return true; seen.add(k); return false; }); }; return lists.some(has) ? pinKeyExact : (p => String(p).trim().toUpperCase()); };
 const fnKey = f => String(f || '').trim().replace(/\s+/g, ' ').toLowerCase();
 function libConn(h, doc, n) {
   const pins = String(n.pins || '').split(',').map(s => s.trim()).filter(Boolean), fns = {};
@@ -3450,6 +3454,7 @@ function libAliasGroups(proj, docOf) {
 }
 /* How two pinouts differ: pins only on one side (errors) and pins whose function text disagrees (warnings). */
 function libPinDiff(a, b) {
+  const pinKey = pinKeyFor(a.pins, b.pins);
   const ka = new Map(a.pins.map(p => [pinKey(p), p])), kb = new Map(b.pins.map(p => [pinKey(p), p]));
   const fa = new Map(Object.keys(a.fns).map(p => [pinKey(p), a.fns[p]])), fb = new Map(Object.keys(b.fns).map(p => [pinKey(p), b.fns[p]]));
   /* A connector that lists only the pins its wires use (an import) cannot show that the other side has extra pins, so only pins that the complete side lacks count. */
@@ -3516,11 +3521,13 @@ function libLinkChecks(report, hid) {
 /* Copy the pinout of connector `src` onto `dst` (both libConn). Refuses when a pin that dst would lose still has a wire on it.
    Returns { ok, blocked:[pins], added:[pins], removed:[pins] }. dstDoc is the document that holds dst. */
 function libSyncCheck(src, dst, dstDoc) {
+  const pinKey = pinKeyFor(src.pins, dst.pins);
   const have = new Set(src.pins.map(pinKey));
   return dst.pins.filter(p => !have.has(pinKey(p))).filter(p => dstDoc.wires.some(w => (w.fromN === dst.nid && pinKey(w.fromP) === pinKey(p)) || (w.toN === dst.nid && pinKey(w.toP) === pinKey(p))));
 }
 function libSyncPins(src, dst, dstDoc) {
   if (src.partial) return { ok: false, blocked: [], added: [], removed: [], partialSrc: true };
+  const pinKey = pinKeyFor(src.pins, dst.pins);
   const have = new Set(src.pins.map(pinKey)), lose = dst.pins.filter(p => !have.has(pinKey(p)));
   const blocked = libSyncCheck(src, dst, dstDoc);
   if (blocked.length) return { ok: false, blocked, added: [], removed: [] };
@@ -6755,7 +6762,7 @@ function pgSync(gkey, i, dir) {
   if (src.partial) { toast(`${src.hname} › ${g.alias} lists only the pins its wires use, so its list cannot be copied. Pick its catalog part number first, or copy the other direction.`, true); return; }
   const chk = libSyncCheck(src, dst, dd);
   if (chk.length) { toast(`${dst.hname} › ${g.alias} still has wires on pin${chk.length > 1 ? 's' : ''} ${chk.join(', ')}, which ${src.hname} does not have. Move those wires to another pin first, then match again.`, true); return; }
-  const was = new Set(dst.pins.map(x => x.toUpperCase())), add = src.pins.filter(x => !was.has(x.toUpperCase())), keep = new Set(src.pins.map(x => x.toUpperCase())), drop = dst.pins.filter(x => !keep.has(x.toUpperCase()));
+  const pk = pinKeyFor(src.pins, dst.pins), was = new Set(dst.pins.map(pk)), add = src.pins.filter(x => !was.has(pk(x))), keep = new Set(src.pins.map(pk)), drop = dst.pins.filter(x => !keep.has(pk(x)));
   const fnN = Object.keys(src.fns).filter(k => dst.fns[k] !== src.fns[k]).length;
   const msg = `Copy the pinout of "${src.hname} › ${g.alias}" onto "${dst.hname} › ${g.alias}"? ` + (add.length ? `Pins ${add.join(', ')} are added. ` : '') + (drop.length ? `Pins ${drop.join(', ')} are removed. ` : '') + (fnN ? `${fnN} pin function${fnN === 1 ? '' : 's'} are copied. ` : '') + (dst.hid === p.cur ? 'Undo brings it back.' : `This changes the other harness (${dst.hname}) directly.`);
   confirmDlg(msg, 'Match pinout', () => {
@@ -11972,8 +11979,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 114;
-const APP_NOTES = ["Wiring Table: click any column header to sort (click again to reverse)","New button: Sort by connector and pin, grouped by connector in its pin order","Original order button; Copy for Excel follows the sort"];
+const APP_BUILD = 115;
+const APP_NOTES = ["Fixed: pins that differ only by case (P and p, J and j on MS3470-type connectors) were treated as the same pin in pin origins and pairing checks","Pin origins now show only the real mate pins"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';

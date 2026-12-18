@@ -1,21 +1,19 @@
 {
- "build": 114,
+ "build": 115,
  "released": "2026-12-18",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Wiring Table: click any column header to sort (click again to reverse)",
-  "New button: Sort by connector and pin, grouped by connector in its pin order",
-  "Original order button; Copy for Excel follows the sort"
+  "Fixed: pins that differ only by case (P and p, J and j on MS3470-type connectors) were treated as the same pin in pin origins and pairing checks",
+  "Pin origins now show only the real mate pins"
  ],
  "history": [
   {
-   "build": 114,
+   "build": 115,
    "date": "2026-12-18",
    "notes": [
-    "Wiring Table: click any column header to sort (click again to reverse)",
-    "New button: Sort by connector and pin, grouped by connector in its pin order",
-    "Original order button; Copy for Excel follows the sort"
+    "Fixed: pins that differ only by case (P and p, J and j on MS3470-type connectors) were treated as the same pin in pin origins and pairing checks",
+    "Pin origins now show only the real mate pins"
    ],
    "required": false
   }

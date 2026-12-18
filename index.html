@@ -434,6 +434,12 @@ select.need { border-color: var(--warn, #d9822b); box-shadow: 0 0 0 1px var(--wa
 .frow { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-bottom: 1px solid var(--line, #e3e8ed); }
 .frow .hn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .htab.add { padding: 6px 11px; font-size: 15px; line-height: 1; }
+.htabs { flex: 0 1 auto; } .tablistbtn { align-self: flex-end; flex: none; background: rgba(255,255,255,.18); }
+.htab:not(.add) { flex: 0 1 auto; min-width: 88px; max-width: 220px; padding: 6px 9px; gap: 5px; }
+.htab.on:not(.add) { flex: 0 0 auto; min-width: 110px; max-width: 200px; }
+.htab.add { flex: none; }
+.htab .tcl { width: 16px; }
+.tabpick { display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow: auto; } .tabpick .btn { text-align: left; justify-content: flex-start; }
 .dlg .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dlg textarea[data-hi] { width: 100%; resize: vertical; font: inherit; }
 .plist { display: flex; flex-direction: column; gap: 12px; max-height: 52vh; overflow: auto; }
@@ -478,6 +484,13 @@ select.need { border-color: var(--warn, #d9822b); box-shadow: 0 0 0 1px var(--wa
 #pgsvg .pgsub { font-size: 10.5px; fill: var(--muted); }
 #pgsvg .pgcur { font-size: 10.5px; font-weight: 600; fill: var(--accent); }
 #pgsvg .pgrow { cursor: pointer; }
+#pgsvg .pgx { cursor: pointer; } #pgsvg .pgx circle { fill: #fff; stroke: var(--bad); stroke-width: 1.4; } #pgsvg .pgx path { stroke: var(--bad); stroke-width: 1.8; stroke-linecap: round; } #pgsvg .pgx:hover circle { fill: var(--bad); } #pgsvg .pgx:hover path { stroke: #fff; }
+#pgsvg .pgmk { cursor: pointer; } #pgsvg .pglnk { fill: var(--accent); cursor: pointer; text-decoration: underline; }
+.stabs { flex-wrap: wrap; row-gap: 0; } .stab { padding: 6px 7px; font-size: 12px; }
+.stabsel { display: none; width: 100%; margin: 4px 0; font-size: 15px; padding: 8px 10px; }
+@media (max-width: 820px) { .stab { padding: 6px 7px; font-size: 12px; } }
+@media (max-width: 700px) { .stab { display: none; } .stabsel { display: block; }
+  #titlebar { gap: 6px; padding: 0 6px; } #titlebar .brand, #titlebar .setbtn { font-size: 0; gap: 0; } #titlebar .setbtn svg { width: 18px; height: 18px; } .ptab span:not(.pbadge) { display: none; } .projbtn { max-width: 70px; } .htab:not(.add) { min-width: 70px; } .htab.on:not(.add) { min-width: 90px; max-width: 130px; } }
 #pgsvg .pgrowbg { fill: transparent; stroke: var(--line-2); stroke-width: .6; }
 #pgsvg .pgrow:hover .pgrowbg { fill: var(--accent-soft); }
 #pgsvg .pgal { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
@@ -513,7 +526,7 @@ tr.lk.error td:first-child { box-shadow: inset 3px 0 var(--bad); } tr.lk.warn td
 #app { grid-template-columns: minmax(0, 1fr); } #ribbon, #titlebar { min-width: 0; } #ribbon { overflow-x: auto; }
 #app.dgfull #titlebar, #app.dgfull #ribbon, #app.dgfull #left { display: none; } #app.dgfull #work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 #app.dgfull #work { grid-row: 3; } #app.dgfull #status { grid-row: 4; }
-#stabs { overflow-x: auto; min-width: 0; } #main, #stage, #tbl, #status { min-width: 0; }
+#stabs { overflow: visible; min-width: 0; } #main, #stage, #tbl, #status { min-width: 0; }
 
 .layarr { margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: var(--panel); }
 .layarr > summary { cursor: pointer; font-weight: 500; padding: 3px 0; }
@@ -6668,7 +6681,7 @@ function pgSvg(rep, cards, box, forPdf) {
       const c1 = x1 + d1 * k, c2 = x2 + d2 * k, mx = (x1 + 3 * c1 + 3 * c2 + x2) / 8, my = (A.cy + 3 * A.cy + 3 * B.cy + B.cy) / 8;
       lines += `<path class="pgl ${pr.sev}" d="M${x1} ${A.cy} C${c1} ${A.cy} ${c2} ${B.cy} ${x2} ${B.cy}" fill="none"/>`;
       const glyph = pr.sev === 'ok' ? '<path d="M-4.5 0.5 L-1.5 3.5 L4.5 -3.5" fill="none" class="pgg"/>' : pr.sev === 'warn' ? '<text class="pgt" y="4" text-anchor="middle" font-weight="700">!</text>' : '<path d="M-3.5 -3.5 L3.5 3.5 M3.5 -3.5 L-3.5 3.5" fill="none" class="pgg"/>';
-      marks += `<g transform="translate(${mx} ${my})"><circle class="pgm ${pr.sev}" r="10"/>${glyph}</g>`;
+      marks += `<g class="pgmk" transform="translate(${mx} ${my})" ${forPdf ? '' : `data-act="pjunlink" data-h="${pr.b.hid}" data-n="${pr.b.nid}"`}><title>Tap to disconnect this pairing</title><circle class="pgm ${pr.sev}" r="13"/>${glyph}</g>`;
     });
   });
   const dis = cards.map(c => {
@@ -6678,7 +6691,8 @@ function pgSvg(rep, cards, box, forPdf) {
         <circle class="pgport ${st}" cx="0" cy="${y + PG_ROW / 2}" r="5.5"/><circle class="pgport ${st}" cx="${c.w}" cy="${y + PG_ROW / 2}" r="5.5"/>
         <text class="pgal" x="14" y="${y + 15}">${esc(pgTrim(r.m.alias, 24))}</text>
         <text class="pgsub" x="14" y="${y + 28}">${esc(pgTrim((r.m.pn || 'no part number') + '  ·  ' + pgPinsText(r.m) + (r.m.wires ? '  ·  ' + r.m.wires + ' wired' : ''), 44))}</text>
-        <text class="pgst ${st}" x="${c.w - 14}" y="${y + 15}" text-anchor="end">${esc(pgSevText[st] || '')}</text></g>`;
+        <text class="pgst ${st}" x="${c.w - (st === 'single' ? 14 : 38)}" y="${y + 15}" text-anchor="end">${esc(pgSevText[st] || '')}</text>
+        ${st === 'single' ? `<text class="pgst pglnk" x="${c.w - 14}" y="${y + 29}" text-anchor="end" data-act="pjpair" data-h="${c.h.id}" data-n="${r.m.nid}">Link to…</text>` : `<g class="pgx" data-act="pjunlink" data-h="${c.h.id}" data-n="${r.m.nid}"><title>Disconnect this pairing</title><circle cx="${c.w - 18}" cy="${y + PG_ROW / 2}" r="11"/><path d="M${c.w - 22} ${y + PG_ROW / 2 - 4} l8 8 M${c.w - 14} ${y + PG_ROW / 2 - 4} l-8 8" fill="none"/></g>`}</g>`;
     }).join('') || `<text class="pgsub" x="14" y="${PG_HEAD + 22}">No connector has an alias yet</text>`;
     return `<g class="pgc ${c.cur && !forPdf ? 'cur' : ''}" transform="translate(${c.x} ${c.y})" data-h="${c.h.id}">
       <rect class="pgcard" width="${c.w}" height="${c.ht}" rx="7"/><g class="pghead" data-prj="drag" data-h="${c.h.id}"><path class="pgheadbg" d="M0 7a7 7 0 0 1 7-7h${c.w - 14}a7 7 0 0 1 7 7V${PG_HEAD}H0z"/>
@@ -9723,7 +9737,8 @@ function centerOn(n) {
 /* ---------- render: title, ribbon, status ---------- */
 function renderTitle() {
   const p = libProject(lib);
-  $('#titlebar').innerHTML = `<div class="brand">${ICON.logo.replace('<svg', '<svg width="20" height="20"')}KabelbauMeister</div><button class="projbtn" data-act="projmenu" title="Project: switch, rename, new, import, export">${esc(p.name)} <span aria-hidden="true">▾</span></button>${(() => { let lk = null; try { lk = linkReport(); } catch (e) { lk = null; } const bad = lk ? lk.errors : 0, wr = lk ? lk.warns : 0; return `<button class="ptab ${S.page === 'project' ? 'on' : ''}" data-act="projpage" aria-pressed="${S.page === 'project'}" title="Project page: every harness and how they connect">${ICON.proj}<span>Project page</span>${bad ? `<span class="pbadge bad">${bad}</span>` : wr ? `<span class="pbadge warn">${wr}</span>` : ''}</button>`; })()}<button class="ptab ${S.page === 'devices' ? 'on' : ''}" data-act="devpage" aria-pressed="${S.page === 'devices'}" title="Devices: define connectors, pins and seals, check a pinout and mark it verified">${ICON.dev}<span>Devices</span></button><div class="htabs" role="tablist" aria-label="Harnesses in this project">${p.harnesses.filter(h => !h.closed).map(h => { const on = h.id === p.cur, nm = h.id === p.cur ? doc.name : h.name, dirty = h.id === p.cur ? S.dirty : !!h.dirty; return `<button class="htab ${on ? 'on' : ''}" role="tab" aria-selected="${on}" data-act="seth" data-id="${h.id}" title="${esc(nm)}${on ? ' (double-click to rename)' : ''}"><span class="hn">${esc(nm)}</span>${dirty ? '<span class="dot" title="Changed since the last Save' + (FOLDER.h ? ' to the folder' : '') + '. Autosaved in this browser."></span>' : ''}<span class="tsv" data-act="tabsave" data-id="${h.id}" title="Save this harness${FOLDER.h ? ' to the folder' : ''} (Ctrl+S)" role="button" aria-label="Save ${esc(nm)}">${ICON.save.replace('<svg', '<svg width="13" height="13"')}</span>${on ? '<span class="tx" data-act="tabmenu" title="Harness menu">▾</span>' : ''}<span class="tcl" data-act="tabclose" data-id="${h.id}" title="Close this tab (the harness stays in the project)" role="button" aria-label="Close ${esc(nm)}">✕</span></button>`; }).join('')}<button class="htab add" data-act="newh" title="New harness in this project" aria-label="New harness">+</button>${p.harnesses.some(h => h.closed) ? `<button class="htab add" data-act="closedmenu" title="Closed harnesses in this project: reopen one" aria-label="Closed harnesses">⋯ ${p.harnesses.filter(h => h.closed).length}</button>` : ''}</div>${libChipHtml()}${clChipHtml()}<div class="grow"></div><button class="setbtn" data-act="settings" title="Settings: theme (light or dark) and units (inches or millimetres)">${ICON.gear.replace('<svg', '<svg width="15" height="15"')} Settings</button>${S.msg ? `<div class="tmsg ${S.msg.bad ? 'bad' : ''}" role="status">${esc(S.msg.text)}</div>` : ''}`;
+  $('#titlebar').innerHTML = `<div class="brand">${ICON.logo.replace('<svg', '<svg width="20" height="20"')}KabelbauMeister</div><button class="projbtn" data-act="projmenu" title="Project: switch, rename, new, import, export">${esc(p.name)} <span aria-hidden="true">▾</span></button>${(() => { let lk = null; try { lk = linkReport(); } catch (e) { lk = null; } const bad = lk ? lk.errors : 0, wr = lk ? lk.warns : 0; return `<button class="ptab ${S.page === 'project' ? 'on' : ''}" data-act="projpage" aria-pressed="${S.page === 'project'}" title="Project page: every harness and how they connect">${ICON.proj}<span>Project page</span>${bad ? `<span class="pbadge bad">${bad}</span>` : wr ? `<span class="pbadge warn">${wr}</span>` : ''}</button>`; })()}<button class="ptab ${S.page === 'devices' ? 'on' : ''}" data-act="devpage" aria-pressed="${S.page === 'devices'}" title="Devices: define connectors, pins and seals, check a pinout and mark it verified">${ICON.dev}<span>Devices</span></button><div class="htabs" role="tablist" aria-label="Harnesses in this project">${p.harnesses.filter(h => !h.closed).map(h => { const on = h.id === p.cur, nm = h.id === p.cur ? doc.name : h.name, dirty = h.id === p.cur ? S.dirty : !!h.dirty; return `<button class="htab ${on ? 'on' : ''}" role="tab" aria-selected="${on}" data-act="seth" data-id="${h.id}" title="${esc(nm)}${on ? ' (double-click to rename)' : ''}"><span class="hn">${esc(nm)}</span>${dirty ? '<span class="dot" title="Changed since the last Save' + (FOLDER.h ? ' to the folder' : '') + '. Autosaved in this browser."></span>' : ''}<span class="tsv" data-act="tabsave" data-id="${h.id}" title="Save this harness${FOLDER.h ? ' to the folder' : ''} (Ctrl+S)" role="button" aria-label="Save ${esc(nm)}">${ICON.save.replace('<svg', '<svg width="13" height="13"')}</span>${on ? '<span class="tx" data-act="tabmenu" title="Harness menu">▾</span>' : ''}<span class="tcl" data-act="tabclose" data-id="${h.id}" title="Close this tab (the harness stays in the project)" role="button" aria-label="Close ${esc(nm)}">✕</span></button>`; }).join('')}<button class="htab add" data-act="newh" title="New harness in this project" aria-label="New harness">+</button>${p.harnesses.some(h => h.closed) ? `<button class="htab add" data-act="closedmenu" title="Closed harnesses in this project: reopen one" aria-label="Closed harnesses">⋯ ${p.harnesses.filter(h => h.closed).length}</button>` : ''}</div>${p.harnesses.filter(h => !h.closed).length > 2 ? `<button class="htab add tablistbtn" data-act="tablist" title="List every open harness" aria-label="List open harnesses">☰ ${p.harnesses.filter(h => !h.closed).length}</button>` : ''}${libChipHtml()}${clChipHtml()}<div class="grow"></div><button class="setbtn" data-act="settings" title="Settings: theme (light or dark) and units (inches or millimetres)">${ICON.gear.replace('<svg', '<svg width="15" height="15"')} Settings</button>${S.msg ? `<div class="tmsg ${S.msg.bad ? 'bad' : ''}" role="status">${esc(S.msg.text)}</div>` : ''}`;
+  { const hs = $('#titlebar .htabs'), on = hs && hs.querySelector('.htab.on'); if (hs && on) hs.scrollLeft = Math.max(0, on.offsetLeft - hs.offsetLeft - 8); }
 }
 function renderRibbon() {
   const tabs = [['home', 'Home'], ['insert', 'Insert'], ['util', 'Utilities']];
@@ -10399,7 +10414,7 @@ function xsSheetHtml() {
 /* ---------- render: sheet tabs and tables ---------- */
 function renderTabs() {
   const tabs = [['top', 'Top Level'], ['dg', 'Wiring Diagram'], ['3d', '3D View'], ['wires', 'Wiring Table'], ['xs', 'Cross Sections'], ['cc', 'Connection Cards'], ['tv', 'Clean Top View'], ['cut', 'Cutlist'], ['bom', 'Bill of Materials'], ['lab', 'Labels'], ['price', 'Pricing']];
-  $('#stabs').innerHTML = tabs.map(([k, l]) => `<button class="stab" role="tab" data-act="sh:${k}" aria-selected="${S.sheet === k && !S.page}">${l}</button>`).join('');
+  $('#stabs').innerHTML = tabs.map(([k, l]) => `<button class="stab" role="tab" data-act="sh:${k}" aria-selected="${S.sheet === k && !S.page}">${l}</button>`).join('') + `<select class="in stabsel" id="stabsel" aria-label="Sheet">${S.page ? '<option value="">Sheet…</option>' : ''}${tabs.map(([k, l]) => `<option value="${k}" ${S.sheet === k && !S.page ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 /* The diagram is a set of numbered sheets drawn side by side in one picture, like the pages of a manual. S.dgSheet is the sheet last navigated to. */
 /* Two layouts: 'strip' (default) is one continuous drawing cut into pages like a service manual; 'hub' is the older one sheet per main connector. */
@@ -11931,8 +11946,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 111;
-const APP_NOTES = ["Project page: pair connectors by hand and disconnect pairings. Same name no longer means linked unless you say so","Link to… on any connector, Disconnect on every pairing, in the Project page and in the connector's Assembly panel","Rule checker, pin origins and mating checks use exactly your pairings","Project page zoom and the Clean Top View printout from build 110"];
+const APP_BUILD = 112;
+const APP_NOTES = ["Disconnect (red x) on every linked connector in the Project page, and tap the line between two connectors to disconnect","Link to... shown right on unlinked connectors","Harness tabs stay visible: a list button shows every open harness","Sheet tabs fit on one row; on a phone they become a Sheet dropdown"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -12584,6 +12599,8 @@ function act(a, el, e) {
   if (a.startsWith('tool:')) { if (S.page) { S.page = null; S.sheet = 'top'; setTimeout(fit, 0); } const t = a.slice(5); S.tool = S.tool === t && t !== 'select' ? 'select' : t; S.bStart = null; if (S.sheet !== 'top') { S.sheet = 'top'; } render(); return; }
   switch (a) {
     case 'newh': addHarness(blankDoc(), ''); hinfoDlg(true); break;
+    case 'tablist': { const p = libProject(lib); showDlg({ title: 'Open harnesses in ' + p.name, body: `<div class="tabpick">${p.harnesses.filter(h => !h.closed).map(h => `<button class="btn ${h.id === p.cur ? 'primary' : ''}" data-act="tabpick" data-id="${h.id}">${esc(h.id === p.cur ? doc.name : h.name)}</button>`).join('')}</div>`, foot: '<button class="btn" data-act="closedlg">Close</button>' }); break; }
+    case 'tabpick': closeDlg(); act('seth', el, e); break;
     case 'new': addHarness(blankDoc(), 'New harness added to ' + libProject(lib).name + '.'); break;
     case 'sample': addHarness(makeDemo(), 'Added the Gilbert Rear Lt sample to ' + libProject(lib).name + '.'); break;
     case 'save': doSave(); break;
@@ -13591,6 +13608,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'dgsheet') { if (t.value === '') dgFitView(); else dgGoSheet(Number(t.value), true); }
   else if (t.dataset && t.dataset.bp) { bootPortsPick(t); recompute(); render(); bootDraw(); }
   else if (t.classList && t.classList.contains('dvgc') || t.id === 'dvglib') { if (t.id === 'dvglib') t.dataset.user = '1'; dvGroupSync(false); }
+  else if (t.id === 'stabsel') { if (t.value) act('sh:' + t.value, t, e); }
   else if (t.id === 'dgstyle') { PREFS.dgStyle = t.value === 'hub' ? 'hub' : 'strip'; prefsSave(); S.dgSheet = null; S.dgScale = 0; $('#tbl').innerHTML = tableHtml(); dgView(); dgApply(); }
   else if (t.id === 'dglen') { S.dgLen = t.checked; const w0 = $('#dgwrap'), sl = w0 ? w0.scrollLeft : 0, st = w0 ? w0.scrollTop : 0; $('#tbl').innerHTML = tableHtml(); dgView(); dgApply(); const w1 = $('#dgwrap'); if (w1) { w1.scrollLeft = sl; w1.scrollTop = st; } }
     else if (t.dataset.cb !== undefined || t.dataset.cbc !== undefined) cableChange(t);

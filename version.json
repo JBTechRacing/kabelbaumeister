@@ -1,23 +1,17 @@
 {
- "build": 112,
+ "build": 113,
  "released": "2026-12-18",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Disconnect (red x) on every linked connector in the Project page, and tap the line between two connectors to disconnect",
-  "Link to... shown right on unlinked connectors",
-  "Harness tabs stay visible: a list button shows every open harness",
-  "Sheet tabs fit on one row; on a phone they become a Sheet dropdown"
+  "Pin origins no longer list the same ECU pin twice (ECU C 14 + ECU C 14 now shows ECU C 14)"
  ],
  "history": [
   {
-   "build": 112,
+   "build": 113,
    "date": "2026-12-18",
    "notes": [
-    "Disconnect (red x) on every linked connector in the Project page, and tap the line between two connectors to disconnect",
-    "Link to... shown right on unlinked connectors",
-    "Harness tabs stay visible: a list button shows every open harness",
-    "Sheet tabs fit on one row; on a phone they become a Sheet dropdown"
+    "Pin origins no longer list the same ECU pin twice (ECU C 14 + ECU C 14 now shows ECU C 14)"
    ],
    "required": false
   }

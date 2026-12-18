@@ -5584,6 +5584,7 @@ function trOrigins(proj, docOf, hid, nid, pin, groups, seenH, depth) {
     // the mate may also be matched by name when the other side numbers its pins differently: only exact pin names are used, never guessed
     visit(m.nid, pin, []);
   });
+  { const seenO = new Set(); for (let i = out.length - 1; i >= 0; i--) { const k = out[i].h + '|' + trShort(out[i]); if (seenO.has(k)) out.splice(i, 1); else seenO.add(k); } }
   out.forEach(o => { o.short = trShort(o); o.text = o.hname + ' › ' + o.short + (o.via && o.via.length ? ' (via ' + o.via.join(', ') + ')' : ''); });
   return out;
 }
@@ -9786,7 +9787,7 @@ function orgMap() {
   return ORG;
 }
 const orgOf = (nid, pin) => { const m = orgMap().get(nid); return (m && pin != null && m.get(pinKey(pin))) || []; };
-const orgText = (nid, pin) => orgOf(nid, pin).map(o => o.short).join(' + ');
+const orgText = (nid, pin) => [...new Set(orgOf(nid, pin).map(o => o.short))].join(' + ');
 /* After a connection is added the form moves on: each end goes to the next free pin after the one just used (pins in the connector's own order), so a row of pins is wired by clicking Add. An end that is switched off stays where it is; running out of pins empties that end. */
 function nextFreePin(nid, cur) { const n = nodeById(doc, nid); if (!n || !cur) return ''; const ps = pinList(n), i = ps.indexOf(cur); if (i < 0) return ''; return ps.slice(i + 1).find(p => !pinRefs(nid, p).length) || ''; }
 /* colour, gauge and cable from the wire standards for the pins now in the form */
@@ -11946,8 +11947,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 112;
-const APP_NOTES = ["Disconnect (red x) on every linked connector in the Project page, and tap the line between two connectors to disconnect","Link to... shown right on unlinked connectors","Harness tabs stay visible: a list button shows every open harness","Sheet tabs fit on one row; on a phone they become a Sheet dropdown"];
+const APP_BUILD = 113;
+const APP_NOTES = ["Pin origins no longer list the same ECU pin twice (ECU C 14 + ECU C 14 now shows ECU C 14)"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13044,7 +13045,7 @@ function pinChartName() {
 }
 function pinChartCopy() {
   const n = S.pc && nodeById(doc, S.pc.nid); if (!n) return;
-  copyText(tsv([['Pin', 'Function', 'Origin', 'From drawing', 'Wired here']].concat(pinChartRows(n).map(r => [r.pin, r.fn, r.from.map(o => o.short).join(' + '), r.from.map(o => o.hname + (o.via && o.via.length ? ' (via ' + o.via.join(', ') + ')' : '')).join(' + '), r.here.join('; ')]))), 'Pin chart');
+  copyText(tsv([['Pin', 'Function', 'Origin', 'From drawing', 'Wired here']].concat(pinChartRows(n).map(r => [r.pin, r.fn, [...new Set(r.from.map(o => o.short))].join(' + '), r.from.map(o => o.hname + (o.via && o.via.length ? ' (via ' + o.via.join(', ') + ')' : '')).join(' + '), r.here.join('; ')]))), 'Pin chart');
 }
 /* ---------- bump: open up a pin position by moving the wires on the pins after (or before) it ---------- */
 function bumpPlan(nid, pin, dir, stop) {
@@ -13720,7 +13721,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
-window.__hb.pj = { linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib) };
+window.__hb.pj = { linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>
 
 </body></html>

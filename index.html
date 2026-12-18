@@ -169,6 +169,7 @@ tr.wtr[aria-selected="true"] .wtref { border-color: var(--accent); }
 .tbar label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .tbar input { width: 64px; border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--panel); }
 table.t { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.thsort { all: unset; cursor: pointer; font: inherit; font-weight: 600; white-space: nowrap; } .thsort:hover { color: var(--accent); } .thsort.on { color: var(--accent); } .thsort .arr { font-size: 10px; } .thsort:not(.on) .arr { opacity: .35; }
 table.t th { text-align: left; font-weight: 600; padding: 6px 10px; background: var(--chrome-2); border-bottom: 1px solid var(--line); position: sticky; top: 45px; white-space: nowrap; }
 table.t td { padding: 5px 10px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
 table.t tr:hover td { background: var(--accent-soft); }
@@ -10544,6 +10545,30 @@ function tvSheetHtml() {
   if (!r.count) return bar + '<p class="hint" style="padding:14px">Add connectors and branches on the Top Level sheet and the drawing appears here.</p>';
   return bar + `<div class="tvwrap" style="padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;margin:8px 12px;overflow:auto">${r.svg.replace('<svg ', '<svg style="width:100%;height:auto;max-height:78vh;display:block" ')}</div>`;
 }
+/* Wiring Table sort: S.wsort = { k, dir }. k: ref, from, to, conn (connector then pin order, From end then To end), color, cable, awg, len, route. */
+const WT_COLS = { ref: 'Ref', from: 'From', to: 'To', color: 'Conductor', cable: 'Cable', awg: 'AWG', len: 'Length', route: 'Route' };
+function wtSort(cl) {
+  const so = S.wsort; if (!so || !so.k) return cl;
+  const nat = (a, b) => String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), undefined, { numeric: true, sensitivity: 'base' });
+  const pinIx = (nid, pin) => { const n = nodeById(doc, nid); if (!n || pin == null || pin === '') return 1e6; const i = pinList(n).indexOf(pin); return i < 0 ? 1e6 - 1 : i; };
+  const endCmp = (wa, wb, side) => nat(lab(nodeById(doc, wa[side + 'N']) || {}), lab(nodeById(doc, wb[side + 'N']) || {})) || (pinIx(wa[side + 'N'], wa[side + 'P']) - pinIx(wb[side + 'N'], wb[side + 'P']));
+  const W = c => doc.wires.find(x => x.id === c.id) || {};
+  const cmp = {
+    ref: (a, b) => nat(W(a).ref, W(b).ref),
+    from: (a, b) => endCmp(W(a), W(b), 'from') || endCmp(W(a), W(b), 'to'),
+    to: (a, b) => endCmp(W(a), W(b), 'to') || endCmp(W(a), W(b), 'from'),
+    conn: (a, b) => { const side = w => { const f = nodeById(doc, w.fromN), t = nodeById(doc, w.toN); return f && f.kind === 'connector' ? 'from' : t && t.kind === 'connector' ? 'to' : 'from'; }, ka = side(W(a)), kb = side(W(b)), isC = (w, sd) => { const n = nodeById(doc, w[sd + 'N']); return n && n.kind === 'connector' ? 0 : 1; };
+      return (isC(W(a), ka) - isC(W(b), kb)) || nat(lab(nodeById(doc, W(a)[ka + 'N']) || {}), lab(nodeById(doc, W(b)[kb + 'N']) || {})) || (pinIx(W(a)[ka + 'N'], W(a)[ka + 'P']) - pinIx(W(b)[kb + 'N'], W(b)[kb + 'P'])); },
+    color: (a, b) => nat(W(a).color, W(b).color),
+    cable: (a, b) => nat(W(a).cable ? W(a).cable.grp : '', W(b).cable ? W(b).cable.grp : ''),
+    awg: (a, b) => nat(W(a).gauge, W(b).gauge),
+    len: (a, b) => { const ra = R.routes.get(a.id), rb = R.routes.get(b.id); return (ra ? ra.length : 1e12) - (rb ? rb.length : 1e12); },
+    route: (a, b) => { const ra = R.routes.get(a.id), rb = R.routes.get(b.id); return nat(ra ? ra.nodes.map(nm).join(' ') : '', rb ? rb.nodes.map(nm).join(' ') : ''); }
+  }[so.k]; if (!cmp) return cl;
+  const d = so.dir === 'desc' ? -1 : 1;
+  return cl.map((c, i) => [c, i]).sort((x, y) => d * cmp(x[0], y[0]) || nat(W(x[0]).ref, W(y[0]).ref) || x[1] - y[1]).map(x => x[0]);
+}
+function wtTh(k, label, cls) { const so = S.wsort || {}, on = so.k === k || (k === 'from' && so.k === 'conn' && false); return `<th class="${cls || ''}" aria-sort="${on ? (so.dir === 'desc' ? 'descending' : 'ascending') : 'none'}"><button class="thsort ${on ? 'on' : ''}" data-act="wsort" data-k="${k}" title="Sort by ${esc(label)}. Click again to reverse.">${label}<span class="arr">${on ? (so.dir === 'desc' ? ' ▼' : ' ▲') : ' ⇅'}</span></button></th>`; }
 function tableHtml() {
   if (S.sheet === 'tv') return tvSheetHtml();
   if (S.sheet === 'dg') return diagramHtml();
@@ -10552,8 +10577,8 @@ function tableHtml() {
   const cl = cutlist(doc, R);
   if (S.sheet === 'wires') {
     const endCell = (w, side) => { const nid = w[side + 'N'], pin = w[side + 'P'], n = nodeById(doc, nid), need = n && pinList(n).length && !pin && !w[side + 'NC']; return `<td><div class="wte"><select class="in" data-wt="${side}N" data-id="${w.id}" aria-label="${side === 'from' ? 'From' : 'To'} part for ${esc(w.ref)}">${nodeOpts(nid)}</select><select class="in ${need ? 'need' : ''}" data-wt="${side}P" data-id="${w.id}" aria-label="${side === 'from' ? 'From' : 'To'} pin for ${esc(w.ref)}">${pinOpts(nid, pin, w.id, w[side + 'NC'])}</select>${n && n.kind === 'connector' && pinList(n).length ? `<button class="btn xs bumpb" data-act="bump" data-n="${nid}" data-p="${esc(pin || '')}" title="Bump pins on ${esc(lab(n))} to open up a position" aria-label="Bump pins on ${esc(lab(n))}">⇅</button>` : ''}</div><div class="fnl">${esc(fnOf(nid, pin))}</div></td>`; };
-    const rows = cl.map(c => { const w = doc.wires.find(x => x.id === c.id), r = R.routes.get(c.id); return `<tr class="wtr" aria-selected="${S.selWire === w.id}"><td><button class="wtref" data-act="wtsel" data-id="${w.id}" title="Click to pick this wire, then use Flip From / To under the table">${esc(w.ref)}</button></td>${endCell(w, 'from')}${endCell(w, 'to')}<td>${swatch(w.color)} ${esc(w.color)}</td>${(doc.cables || []).length ? `<td><select class="in" data-wt="cab" data-id="${w.id}" aria-label="Cable conductor for ${esc(w.ref)}">${cabOpts(w.cable && w.cable.cid ? w.cable.cid + '|' + w.cable.k : '', w.id)}</select></td>` : ''}<td class="n">${esc(w.gauge)}</td><td class="n ${r && r.complete ? '' : 'flag'}">${r ? (r.complete ? '' : '≥ ') + fmtL(r.length) : 'no path'}</td><td class="m">${r ? esc(r.nodes.map(nm).join(' › ')) : ''}</td></tr>`; }).join('');
-    return `<div class="tbar"><b>Wiring Table</b><span class="hint">${cl.length} wires. Change a From or To part or pin to move that end of the wire. Lengths in ${isMetric() ? 'millimetres' : 'inches'} along measured branches</span><span class="sp"></span><button class="btn sm" data-act="copywt">Copy for Excel</button></div><table class="t"><thead><tr><th>Ref</th><th>From</th><th>To</th><th>Conductor</th>${(doc.cables || []).length ? '<th>Cable</th>' : ''}<th class="n">AWG</th><th class="n">Length (${uLen()})</th><th>Route</th></tr></thead><tbody>${rows}</tbody></table>${(() => { const sw = doc.wires.find(x => x.id === S.selWire); return `<div class="wtfoot"><button class="btn" data-act="flipsel" ${sw ? '' : 'disabled'} title="Exchange the From and To ends of the picked wire, pins included">⇄ Flip From / To${sw ? ' of ' + esc(sw.ref) : ''}</button><button class="btn" data-act="flipall" title="Exchange From and To on every wire (Ctrl+Z undoes it)">⇄ Flip all wires</button><span class="hint">${sw ? esc(sw.ref) + ' picked: ' + esc(endLabel(sw.fromN, sw.fromP)) + ' → ' + esc(endLabel(sw.toN, sw.toP)) : 'Click a wire’s Ref number to pick it.'}</span></div>`; })()}`;
+    const rows = wtSort(cl).map(c => { const w = doc.wires.find(x => x.id === c.id), r = R.routes.get(c.id); return `<tr class="wtr" aria-selected="${S.selWire === w.id}"><td><button class="wtref" data-act="wtsel" data-id="${w.id}" title="Click to pick this wire, then use Flip From / To under the table">${esc(w.ref)}</button></td>${endCell(w, 'from')}${endCell(w, 'to')}<td>${swatch(w.color)} ${esc(w.color)}</td>${(doc.cables || []).length ? `<td><select class="in" data-wt="cab" data-id="${w.id}" aria-label="Cable conductor for ${esc(w.ref)}">${cabOpts(w.cable && w.cable.cid ? w.cable.cid + '|' + w.cable.k : '', w.id)}</select></td>` : ''}<td class="n">${esc(w.gauge)}</td><td class="n ${r && r.complete ? '' : 'flag'}">${r ? (r.complete ? '' : '≥ ') + fmtL(r.length) : 'no path'}</td><td class="m">${r ? esc(r.nodes.map(nm).join(' › ')) : ''}</td></tr>`; }).join('');
+    return `<div class="tbar"><b>Wiring Table</b><span class="hint">${cl.length} wires. Change a From or To part or pin to move that end of the wire. Lengths in ${isMetric() ? 'millimetres' : 'inches'} along measured branches</span><span class="sp"></span><button class="btn sm ${S.wsort && S.wsort.k === 'conn' ? 'primary' : ''}" data-act="wsort" data-k="conn" title="Group the wires by connector, in each connector pin order. Wires between two splices go last">Sort by connector &amp; pin</button><button class="btn sm" data-act="wsort" data-k="" ${S.wsort && S.wsort.k ? '' : 'disabled'} title="Back to the order the wires were added">Original order</button><button class="btn sm" data-act="copywt">Copy for Excel</button></div><table class="t"><thead><tr>${wtTh('ref', 'Ref')}${wtTh('from', 'From')}${wtTh('to', 'To')}${wtTh('color', 'Conductor')}${(doc.cables || []).length ? wtTh('cable', 'Cable') : ''}${wtTh('awg', 'AWG', 'n')}${wtTh('len', 'Length (' + uLen() + ')', 'n')}${wtTh('route', 'Route')}</tr></thead><tbody>${rows}</tbody></table>${(() => { const sw = doc.wires.find(x => x.id === S.selWire); return `<div class="wtfoot"><button class="btn" data-act="flipsel" ${sw ? '' : 'disabled'} title="Exchange the From and To ends of the picked wire, pins included">⇄ Flip From / To${sw ? ' of ' + esc(sw.ref) : ''}</button><button class="btn" data-act="flipall" title="Exchange From and To on every wire (Ctrl+Z undoes it)">⇄ Flip all wires</button><span class="hint">${sw ? esc(sw.ref) + ' picked: ' + esc(endLabel(sw.fromN, sw.fromP)) + ' → ' + esc(endLabel(sw.toN, sw.toP)) : 'Click a wire’s Ref number to pick it.'}</span></div>`; })()}`;
   }
   if (S.sheet === 'cut') {
     const sp = stripPlan(doc, terminalMap(CAT, doc)), anyLoop = cl.some(c => c.loop > 0), ls = loopSettings(doc);
@@ -10600,7 +10625,7 @@ function buildSheetHtml() {
 function tsv(rows) { return rows.map(r => r.map(c => String(c == null ? '' : c).replace(/\t|\n/g, ' ')).join('\t')).join('\n'); }
 function tsvOf(kind) {
   const cl = cutlist(doc, R);
-  if (kind === 'wt') return tsv([['Ref', 'From', 'From function', 'To', 'To function', 'Color', 'Cable', 'AWG', 'Length (' + uLen() + ')', 'Route'], ...cl.map(c => { const w = doc.wires.find(x => x.id === c.id), r = R.routes.get(c.id); return [w.ref, endLabel(w.fromN, w.fromP), fnOf(w.fromN, w.fromP), endLabel(w.toN, w.toP), fnOf(w.toN, w.toP), w.color, w.cable ? w.cable.grp + (w.cable.shield ? ' shield' : '') : '', w.gauge, r ? (r.complete ? '' : '>=') + lenNum(r.length, 3, 1) : '', r ? r.nodes.map(nm).join(' > ') : '']; })]);
+  if (kind === 'wt') return tsv([['Ref', 'From', 'From function', 'To', 'To function', 'Color', 'Cable', 'AWG', 'Length (' + uLen() + ')', 'Route'], ...wtSort(cl).map(c => { const w = doc.wires.find(x => x.id === c.id), r = R.routes.get(c.id); return [w.ref, endLabel(w.fromN, w.fromP), fnOf(w.fromN, w.fromP), endLabel(w.toN, w.toP), fnOf(w.toN, w.toP), w.color, w.cable ? w.cable.grp + (w.cable.shield ? ' shield' : '') : '', w.gauge, r ? (r.complete ? '' : '>=') + lenNum(r.length, 3, 1) : '', r ? r.nodes.map(nm).join(' > ') : '']; })]);
   if (kind === 'cut') { const sp = stripPlan(doc, terminalMap(CAT, doc)), sv = (id, side) => { const a = sp.wires.get(id), v = a && a[side] != null ? stripLen(doc, a[side]) : null; return v == null ? '' : lenNum(v, 3, 1); }; return tsv([['Ref', 'Color', 'AWG', 'Cable', 'Routed (' + uLen() + ')', 'Service loop (' + uLen() + ')', 'Cut (' + uLen() + ')', 'Strip from (' + uLen() + ')', 'Strip to (' + uLen() + ')'], ...cl.map(c => [c.ref, c.color, c.gauge, c.cable, lenNum(c.routed, 3, 1), c.loop ? lenNum(c.loop, 3, 1) : '', lenNum(c.length, 3, 1), sv(c.id, 'from'), sv(c.id, 'to')])]); }
   if (kind === 'pins') return tsv([['Connector', 'Housing', 'Pin', 'Wire', 'AWG', 'Function', 'Contact', 'Wire seal', 'Cavity plug'], ...pinRows().map(x => [lab(x.n), x.r.part.p, x.pin, x.wires, x.awg, x.fn || '', x.contact, x.seal, x.plug || ''])]);
   { const bi = bomOf(doc, R), hm = bi.some(i => i.mpn || i.mfr); return tsv([['Type', 'Part number', ...(hm ? ['Manufacturer', 'Manufacturer part number'] : []), 'Description', 'Qty', 'Unit', 'Source', 'Usage'], ...bi.map(i => [i.type, i.pn, ...(hm ? [i.mfr || '', i.mpn || ''] : []), i.desc, i.qty, i.unit, i.src || (i.type === 'Connector' ? catSrc(CAT, i.pn) : ''), (i.usage || []).join('; ')])]); }
@@ -11947,8 +11972,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 113;
-const APP_NOTES = ["Pin origins no longer list the same ECU pin twice (ECU C 14 + ECU C 14 now shows ECU C 14)"];
+const APP_BUILD = 114;
+const APP_NOTES = ["Wiring Table: click any column header to sort (click again to reverse)","New button: Sort by connector and pin, grouped by connector in its pin order","Original order button; Copy for Excel follows the sort"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -12719,6 +12744,7 @@ function act(a, el, e) {
     case 'lbcopy': copyText(lbTsv(doc, R), 'Labels'); break;
     case 'rules': S.ltab = 'rules'; renderLeft(); break;
     case 'recheck': recompute(); render(); break;
+    case 'wsort': { const k = el.dataset.k || ''; const so = S.wsort || {}; S.wsort = !k ? null : { k, dir: so.k === k && so.dir !== 'desc' ? 'desc' : 'asc' }; { const t = $('#tbl'), top = t ? t.scrollTop : 0; $('#tbl').innerHTML = tableHtml(); if (t) t.scrollTop = top; } break; }
     case 'copywt': copyText(tsvOf('wt'), 'Wiring table'); break;
     case 'copycut': copyText(tsvOf('cut'), 'Cutlist'); break;
     case 'showlab': S.page = null; S.sheet = 'lab'; render(); break;

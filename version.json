@@ -1,17 +1,21 @@
 {
- "build": 113,
+ "build": 114,
  "released": "2026-12-18",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Pin origins no longer list the same ECU pin twice (ECU C 14 + ECU C 14 now shows ECU C 14)"
+  "Wiring Table: click any column header to sort (click again to reverse)",
+  "New button: Sort by connector and pin, grouped by connector in its pin order",
+  "Original order button; Copy for Excel follows the sort"
  ],
  "history": [
   {
-   "build": 113,
+   "build": 114,
    "date": "2026-12-18",
    "notes": [
-    "Pin origins no longer list the same ECU pin twice (ECU C 14 + ECU C 14 now shows ECU C 14)"
+    "Wiring Table: click any column header to sort (click again to reverse)",
+    "New button: Sort by connector and pin, grouped by connector in its pin order",
+    "Original order button; Copy for Excel follows the sort"
    ],
    "required": false
   }

@@ -3270,6 +3270,27 @@ function layKind(part, hw, nodeKey) {
 }
 /* MS3470 / 3471 / 3474 / 3476 part numbers carry the insert: MS3476L22-55PW is arrangement 22-55, pin insert, rotation W. */
 function msInsert(pn) { const m = /^MS347\d[A-Z]{1,2}(\d{1,2})-(\d{1,2})([PS])([WXYZ])?$/i.exec(String(pn || '').toUpperCase().replace(/\s+/g, '')); return m ? { arr: m[1] + '-' + (+m[2]), g: m[3], rot: m[4] || '' } : null; }
+/* Cavity names of a Mil-Spec circular part from its insert arrangement ("MS3476L22-55P" is insert 22-55 and has A–Z, a–z, AA–HH, 55 cavities), or null when the insert is not known. */
+function msPinNames(pn) {
+  const m = msInsert(pn); if (!m) return null;
+  const sv = (typeof LAYOUTS_SEED !== 'undefined') && LAYOUTS_SEED['I|' + m.arr + '|' + m.g];
+  return sv && sv.n && sv.n.length ? sv.n.slice() : null;
+}
+/* Give a connector every cavity of its Mil-Spec insert. Pins the wires already use keep their names; extra names that the insert does not have are kept and reported. Returns { added, stray } or null. */
+function msCompletePins(n) {
+  if (!n || n.kind !== 'connector' || n.devName) return null;
+  const names = msPinNames(n.pn || n.cat || ''); if (!names) return null;
+  const have = pinList(n), set = new Set(names), valid = have.filter(x => set.has(x)), stray = have.filter(x => !set.has(x));
+  if (have.length && valid.length < have.length * 0.6) return null;
+  const hs = new Set(have), added = names.filter(x => !hs.has(x)); if (!added.length) return null;
+  n.pins = names.concat(stray).join(','); delete n.pinsPartial;
+  return { added, stray };
+}
+function msCompleteDoc(d) {
+  const out = []; try { (d.nodes || []).forEach(n => { const r = msCompletePins(n); if (r) out.push({ n, r }); }); } catch (e) { }
+  if (out.length) setTimeout(() => toast('Added the missing cavities to ' + out.map(o => `${lab(o.n)} (${o.r.added.length})`).join(', ') + ' from the part number' + (out.some(o => o.r.stray.length) ? '. Pin ' + out.flatMap(o => o.r.stray).join(', ') + ' is not on that insert, check it' : '') + '.'), 700);
+  return out.length;
+}
 /* Families whose insert is the same for every variant of a part number (DT0x-12SA, -E003, ... share one cavity pattern). */
 function famKey(pn) {
   pn = String(pn || '').toUpperCase().replace(/\s+/g, ''); let m = /^(DTM|DTP|DT)0[46]-0*(\d{1,2})([PS])/.exec(pn); if (m) return 'F|' + m[1] + '|' + m[2] + '|' + m[3];
@@ -9394,7 +9415,7 @@ function saveParts() { try { localStorage.setItem(PARTS_KEY, JSON.stringify(user
 rebuildCat();
 const LETTER_PINS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 /* Pin names for a new catalog connector: numbers, except small Mil-Spec and Autosport circulars, which use letters (A to K skipping I, as the 12-10 insert does). */
-function pinNamesFor(o) { return /^(Mil-Spec|Autosport)/i.test(o.fam || '') && o.n <= 10 ? LETTER_PINS.slice(0, o.n).split('').join(',') : seqPins(o.n); }
+function pinNamesFor(o) { const ms = msPinNames(o.pn || o.p || ''); if (ms && (!o.n || ms.length === o.n)) return ms.join(','); return /^(Mil-Spec|Autosport)/i.test(o.fam || '') && o.n <= 10 ? LETTER_PINS.slice(0, o.n).split('').join(',') : seqPins(o.n); }
 
 /* ---------- device library: seed from the user's pin tables + their own devices ---------- */
 const DEV_KEY = 'harness-bench-devices-v1', RULE_KEY = 'harness-bench-rules-v1';
@@ -9622,7 +9643,7 @@ function saveLay(del) {
 /* the harness carries the layouts it uses, and takes back any it finds there that this browser lacks */
 /* layouts that only exist in an automatic older copy (replaced or lost from the main store) */
 function layOld() { const o = {}; try { const bk = JSON.parse(localStorage.getItem(LAY_BK) || '[]'); (Array.isArray(bk) ? bk : []).forEach(b => { try { const r = JSON.parse(b.s); Object.keys(r).forEach(k => { if (layOk(r[k]) && !layOk(layStore[k]) && (!o[k] || (r[k].at || 0) >= (o[k].at || 0))) o[k] = r[k]; }); } catch (e) { } }); } catch (e) { } return o; }
-function layAdopt(d) { try { if (d && d.layouts && typeof d.layouts === 'object' && layTake(d.layouts)) saveLay(); } catch (e) { } }
+function layAdopt(d) { try { msCompleteDoc(d); } catch (e) { } try { if (d && d.layouts && typeof d.layouts === 'object' && layTake(d.layouts)) saveLay(); } catch (e) { } }
 function layEmbed(d) {
   try { d.nodes.forEach(n => { if (n.kind !== 'connector') return; const L = layoutOf(n), r = L && L.uk && layStore[L.uk]; if (!r) return; if (!d.layouts) d.layouts = {}; if (d.layouts[L.uk] !== r && JSON.stringify(d.layouts[L.uk]) !== JSON.stringify(r)) d.layouts[L.uk] = r; }); } catch (e) { }
 }
@@ -11979,8 +12000,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 115;
-const APP_NOTES = ["Fixed: pins that differ only by case (P and p, J and j on MS3470-type connectors) were treated as the same pin in pin origins and pairing checks","Pin origins now show only the real mate pins"];
+const APP_BUILD = 116;
+const APP_NOTES = ["Mil-Spec circular connectors (MS3476L22-55P etc.) now get every cavity of their insert: A-Z, a-z, AA-HH for 22-55. Imported connectors that only had the pins their wires use are completed when opened, and new ones from the library use the insert lettering instead of 1-55","A pin that the insert does not have (for example l on a 22-55) is kept and reported"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13754,7 +13775,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
-window.__hb.pj = { linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
+window.__hb.pj = { msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>
 
 </body></html>

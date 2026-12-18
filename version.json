@@ -1,19 +1,19 @@
 {
- "build": 115,
+ "build": 116,
  "released": "2026-12-18",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Fixed: pins that differ only by case (P and p, J and j on MS3470-type connectors) were treated as the same pin in pin origins and pairing checks",
-  "Pin origins now show only the real mate pins"
+  "Mil-Spec circular connectors (MS3476L22-55P etc.) now get every cavity of their insert: A-Z, a-z, AA-HH for 22-55. Imported connectors that only had the pins their wires use are completed when opened, and new ones from the library use the insert lettering instead of 1-55",
+  "A pin that the insert does not have (for example l on a 22-55) is kept and reported"
  ],
  "history": [
   {
-   "build": 115,
+   "build": 116,
    "date": "2026-12-18",
    "notes": [
-    "Fixed: pins that differ only by case (P and p, J and j on MS3470-type connectors) were treated as the same pin in pin origins and pairing checks",
-    "Pin origins now show only the real mate pins"
+    "Mil-Spec circular connectors (MS3476L22-55P etc.) now get every cavity of their insert: A-Z, a-z, AA-HH for 22-55. Imported connectors that only had the pins their wires use are completed when opened, and new ones from the library use the insert lettering instead of 1-55",
+    "A pin that the insert does not have (for example l on a 22-55) is kept and reported"
    ],
    "required": false
   }

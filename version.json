@@ -1,19 +1,19 @@
 {
- "build": 116,
+ "build": 117,
  "released": "2026-12-18",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Mil-Spec circular connectors (MS3476L22-55P etc.) now get every cavity of their insert: A-Z, a-z, AA-HH for 22-55. Imported connectors that only had the pins their wires use are completed when opened, and new ones from the library use the insert lettering instead of 1-55",
-  "A pin that the insert does not have (for example l on a 22-55) is kept and reported"
+  "Bump pins: a pin that is not on the Mil-Spec insert (like l) now sits in its place in the pin order, not at the end, so bumping outward works",
+  "Older files with that pin at the end are fixed when opened"
  ],
  "history": [
   {
-   "build": 116,
+   "build": 117,
    "date": "2026-12-18",
    "notes": [
-    "Mil-Spec circular connectors (MS3476L22-55P etc.) now get every cavity of their insert: A-Z, a-z, AA-HH for 22-55. Imported connectors that only had the pins their wires use are completed when opened, and new ones from the library use the insert lettering instead of 1-55",
-    "A pin that the insert does not have (for example l on a 22-55) is kept and reported"
+    "Bump pins: a pin that is not on the Mil-Spec insert (like l) now sits in its place in the pin order, not at the end, so bumping outward works",
+    "Older files with that pin at the end are fixed when opened"
    ],
    "required": false
   }

@@ -3276,19 +3276,44 @@ function msPinNames(pn) {
   const sv = (typeof LAYOUTS_SEED !== 'undefined') && LAYOUTS_SEED['I|' + m.arr + '|' + m.g];
   return sv && sv.n && sv.n.length ? sv.n.slice() : null;
 }
-/* Give a connector every cavity of its Mil-Spec insert. Pins the wires already use keep their names; extra names that the insert does not have are kept and reported. Returns { added, stray } or null. */
+/* Position of a lettered cavity in the usual run A–Z, a–z, AA–HH (null for anything else), so a pin the insert does not have can sit between its neighbours instead of at the end of the list. */
+function msRank(x) {
+  x = String(x); let m;
+  if ((m = /^[A-Z]$/.exec(x))) return x.charCodeAt(0) - 65;
+  if ((m = /^[a-z]$/.exec(x))) return 26 + x.charCodeAt(0) - 97;
+  if ((m = /^([A-Z])([A-Z])$/.exec(x))) return 52 + (x.charCodeAt(0) - 65) * 26 + (x.charCodeAt(1) - 65);
+  return null;
+}
+function msMerge(names, stray) {
+  const out = names.slice(), tail = [];
+  stray.forEach(s => {
+    const r = msRank(s); if (r === null) { tail.push(s); return; }
+    let at = 0; out.forEach((x, i) => { const q = msRank(x); if (q !== null && q < r) at = i + 1; });
+    out.splice(at, 0, s);
+  });
+  return out.concat(tail);
+}
+/* Give a connector every cavity of its Mil-Spec insert. Pins the wires already use keep their names; extra names that the insert does not have are kept in their place in the run and reported. Also moves strays that an earlier build parked at the end of the list. Returns { added, stray } or null. */
 function msCompletePins(n) {
   if (!n || n.kind !== 'connector' || n.devName) return null;
   const names = msPinNames(n.pn || n.cat || ''); if (!names) return null;
   const have = pinList(n), set = new Set(names), valid = have.filter(x => set.has(x)), stray = have.filter(x => !set.has(x));
   if (have.length && valid.length < have.length * 0.6) return null;
-  const hs = new Set(have), added = names.filter(x => !hs.has(x)); if (!added.length) return null;
-  n.pins = names.concat(stray).join(','); delete n.pinsPartial;
+  const hs = new Set(have), added = names.filter(x => !hs.has(x));
+  const want = msMerge(names, stray);
+  if (!added.length) {
+    /* build 116 left strays at the end of a complete list; put them where they belong, and only then */
+    if (stray.length && have.join(',') === names.concat(stray).join(',') && want.join(',') !== have.join(',')) { n.pins = want.join(','); return { added: [], stray, moved: true }; }
+    return null;
+  }
+  n.pins = want.join(','); delete n.pinsPartial;
   return { added, stray };
 }
 function msCompleteDoc(d) {
   const out = []; try { (d.nodes || []).forEach(n => { const r = msCompletePins(n); if (r) out.push({ n, r }); }); } catch (e) { }
-  if (out.length) setTimeout(() => toast('Added the missing cavities to ' + out.map(o => `${lab(o.n)} (${o.r.added.length})`).join(', ') + ' from the part number' + (out.some(o => o.r.stray.length) ? '. Pin ' + out.flatMap(o => o.r.stray).join(', ') + ' is not on that insert, check it' : '') + '.'), 700);
+  const reord = out.filter(o => o.r.moved), addd = out.filter(o => !o.r.moved);
+  if (addd.length) setTimeout(() => toast('Added the missing cavities to ' + addd.map(o => `${lab(o.n)} (${o.r.added.length})`).join(', ') + ' from the part number' + (addd.some(o => o.r.stray.length) ? '. Pin ' + addd.flatMap(o => o.r.stray).join(', ') + ' is not on that insert, check it' : '') + '.'), 700);
+  if (reord.length) setTimeout(() => toast('Pin ' + reord.flatMap(o => o.r.stray).join(', ') + ' on ' + reord.map(o => lab(o.n)).join(', ') + ' is not on that insert. It now sits in its place in the pin order instead of at the end. Check it against the connector drawing.'), addd.length ? 4500 : 700);
   return out.length;
 }
 /* Families whose insert is the same for every variant of a part number (DT0x-12SA, -E003, ... share one cavity pattern). */
@@ -12000,8 +12025,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 116;
-const APP_NOTES = ["Mil-Spec circular connectors (MS3476L22-55P etc.) now get every cavity of their insert: A-Z, a-z, AA-HH for 22-55. Imported connectors that only had the pins their wires use are completed when opened, and new ones from the library use the insert lettering instead of 1-55","A pin that the insert does not have (for example l on a 22-55) is kept and reported"];
+const APP_BUILD = 117;
+const APP_NOTES = ["Bump pins: a pin that is not on the Mil-Spec insert (like l) now sits in its place in the pin order, not at the end, so bumping outward works","Older files with that pin at the end are fixed when opened"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';

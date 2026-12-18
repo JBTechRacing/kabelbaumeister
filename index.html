@@ -3409,6 +3409,9 @@ function libImport(lib, obj) {
    Connectors that carry the same alias (case and spacing ignored) are the two halves of one mated pair, so their pinouts must agree.
    Everything here is pure data code: callers pass docOf(harness) and an optional gender(node) that returns 'P' or 'S' from the catalog. */
 const aliasKey = a => String(a == null ? '' : a).trim().replace(/\s+/g, ' ').toLowerCase();
+/* Which group of mated halves a connector belongs to. n.link: not set = follows the alias (same alias, same group); '' = linked to nothing (the user disconnected it);
+   any other text = the user paired it by hand, and everything with that same text is one group whatever the aliases say. */
+const linkKey = n => !n ? '' : n.link === '' ? '' : n.link ? 'L:' + aliasKey(n.link) : aliasKey(n.alias);
 const pinKey = p => String(p).trim().toUpperCase();
 const fnKey = f => String(f || '').trim().replace(/\s+/g, ' ').toLowerCase();
 function libConn(h, doc, n) {
@@ -3423,11 +3426,12 @@ function libAliasGroups(proj, docOf) {
   proj.harnesses.forEach(h => {
     const d = docOf(h); if (!d) return;
     d.nodes.forEach(n => {
-      if (n.kind !== 'connector' || !aliasKey(n.alias)) return;
-      const k = aliasKey(n.alias); if (!map.has(k)) map.set(k, { key: k, alias: String(n.alias).trim(), members: [] });
+      if (n.kind !== 'connector') return;
+      const k = linkKey(n); if (!k) return; if (!map.has(k)) map.set(k, { key: k, alias: String(n.alias || n.name).trim(), manual: k.startsWith('L:'), members: [] });
       map.get(k).members.push(libConn(h, d, n));
     });
   });
+  map.forEach(g => { const names = [...new Set(g.members.map(m => String(m.alias || m.name).trim()))]; g.alias = names.join(' / '); });
   return [...map.values()];
 }
 /* How two pinouts differ: pins only on one side (errors) and pins whose function text disagrees (warnings). */
@@ -3491,7 +3495,7 @@ function libLinkChecks(report, hid) {
       const mine = p.a.hid === hid ? p.a : p.b.hid === hid ? p.b : null; if (!mine) return;
       p.issues.forEach(i => out.push({ sev: i.sev, msg: 'Linked connector "' + g.alias + '": ' + i.msg, link: g.key }));
     });
-    if (g.dups.length && g.members.some(m => m.hid === hid && g.dups.includes(m))) out.push({ sev: 'warn', msg: 'Alias "' + g.alias + '" is used on more than one connector in this harness. Each mated pair needs its own alias.', link: g.key });
+    if (g.dups.length && g.members.some(m => m.hid === hid && g.dups.includes(m))) out.push({ sev: 'warn', msg: 'More than one connector in this harness is linked into "' + g.alias + '", so the pairing is a guess. Open the Project page and disconnect the wrong ones, or pair each one by hand.', link: g.key });
   });
   return out;
 }
@@ -3544,7 +3548,7 @@ function libNameMatches(proj, docOf) {
   const out = [];
   map.forEach((ms, k) => {
     if (new Set(ms.map(m => m.h.id)).size < 2) return;
-    const todo = ms.filter(m => !aliasKey(m.n.alias)); if (!todo.length) return;
+    const todo = ms.filter(m => !aliasKey(m.n.alias) && m.n.link === undefined); if (!todo.length) return;
     const linked = ms.filter(m => aliasKey(m.n.alias) === k); const other = ms.filter(m => aliasKey(m.n.alias) && aliasKey(m.n.alias) !== k);
     if (todo.length + linked.length < 2) return;
     out.push({ key: k, name: ms[0].n.name, members: ms, todo, other: other.length });
@@ -3560,7 +3564,7 @@ function libSuggestPairs(proj, docOf) {
   const all = [];
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
     const a = items[i], b = items[j]; if (a.h.id === b.h.id || !a.key || !b.key || a.key === b.key) continue;
-    if (aliasKey(a.n.alias) && aliasKey(a.n.alias) === aliasKey(b.n.alias)) continue;
+    if (linkKey(a.n) && linkKey(a.n) === linkKey(b.n)) continue; if (a.n.link === '' || b.n.link === '') continue;
     if (a.key.length < 2 || b.key.length < 2 || !(a.key.startsWith(b.key) || b.key.startsWith(a.key))) continue;
     const common = [...a.pins].filter(p => b.pins.has(p)).length, overlap = common / Math.max(1, Math.min(a.pins.size, b.pins.size));
     all.push({ a, b, score: 2 + (overlap >= 0.5 ? 1 : 0), overlap });
@@ -3571,10 +3575,13 @@ function libSuggestPairs(proj, docOf) {
   return out;
 }
 /* Link two connectors of different harnesses: both take one alias (the one already in use, else the given name). */
-function libLinkPair(a, b, alias) {
-  const al = aliasKey(a.alias) ? String(a.alias).trim() : aliasKey(b.alias) ? String(b.alias).trim() : String(alias || a.name).trim();
-  a.alias = al; b.alias = al; return al;
+function libLinkPair(a, b) {
+  /* a hand pairing: both take one private key, so they leave whatever alias group they were in and no other connector joins them; aliases are left as they are */
+  const k = (a.link && a.link !== '' ? a.link : '') || (b.link && b.link !== '' ? b.link : '') || 'pair-' + Math.random().toString(36).slice(2, 8);
+  a.link = k; b.link = k; return k;
 }
+const libUnlink = n => { n.link = ''; };
+const libFollowAlias = n => { delete n.link; };
 function libFileName(name, ext) { return (String(name || 'harness').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'harness') + ext; }
 
 /* KabelbauMeister RapidHarness importer. Pure data code (no DOM), tested in Node.
@@ -5536,8 +5543,8 @@ function trEnds(d, nid, pin) {
 function trOrigins(proj, docOf, hid, nid, pin, groups, seenH, depth) {
   groups = groups || libAliasGroups(proj, docOf); seenH = seenH || new Set([hid]); depth = depth || 0;
   const me = proj.harnesses.find(h => h.id === hid), d = me && docOf(me), n = d && d.nodes.find(x => x.id === nid);
-  if (!n || !aliasKey(n.alias) || pin == null || pin === '' || depth > 4) return [];
-  const g = groups.find(x => x.key === aliasKey(n.alias)); if (!g) return [];
+  if (!n || !linkKey(n) || pin == null || pin === '' || depth > 4) return [];
+  const g = groups.find(x => x.key === linkKey(n)); if (!g) return [];
   const out = [];
   g.members.filter(m => !seenH.has(m.hid)).forEach(m => {
     const md = docOf(proj.harnesses.find(h => h.id === m.hid)); if (!md) return;
@@ -6689,14 +6696,14 @@ function pgPairRow(g, pr, i) {
   const syncBtn = (dir, from, to) => from.partial ? '' : `<button class="btn sm" data-act="pjsync" data-g="${esc(g.key)}" data-i="${i}" data-dir="${dir}" title="Copy the pin list and functions of ${esc(from.hname)} onto ${esc(to.hname)}">Make ${esc(pgTrim(to.hname, 16))} match</button>`;
   const btns = pinFix ? syncBtn('ab', pr.a, pr.b) + syncBtn('ba', pr.b, pr.a) : '';
   return `<tr class="lk ${pr.sev}"><td><b>${esc(g.alias)}</b></td><td>${side(pr.a)}</td><td>${side(pr.b)}</td><td>${pgStatusPill(pr.sev)}${pr.issues.length ? `<div class="pgiss">${pr.issues.map(x => `<div class="${x.sev}">${esc(x.msg)}</div>`).join('')}</div>` : `<div class="fnl">${pr.diff.shared} pin${pr.diff.shared === 1 ? '' : 's'} agree</div>`}</td>
-    <td class="pgbtns">${btns}<button class="btn sm" data-act="pjopen" data-h="${pr.a.hid}" data-n="${pr.a.nid}">Open ${esc(pgTrim(pr.a.hname, 14))}</button><button class="btn sm" data-act="pjopen" data-h="${pr.b.hid}" data-n="${pr.b.nid}">Open ${esc(pgTrim(pr.b.hname, 14))}</button></td></tr>`;
+    <td class="pgbtns">${btns}<button class="btn sm" data-act="pjopen" data-h="${pr.a.hid}" data-n="${pr.a.nid}">Open ${esc(pgTrim(pr.a.hname, 14))}</button><button class="btn sm" data-act="pjopen" data-h="${pr.b.hid}" data-n="${pr.b.nid}">Open ${esc(pgTrim(pr.b.hname, 14))}</button><button class="btn sm danger" data-act="pjunlink" data-h="${pr.b.hid}" data-n="${pr.b.nid}" title="Stop treating these two connectors as a mated pair">Disconnect</button></td></tr>`;
 }
 function projectPageHtml() {
   { const pp = libProject(lib); if (S.pgvP !== pp.id) { S.pgv = null; S.pgvP = pp.id; } }
   const p = libProject(lib), rep = linkReport(), cards = pgCards(rep), box = pgBox(cards, 90), nmCount = libNameMatches(p, h => projDocOf(p, h)).length;
   const pairs = []; rep.groups.forEach(g => g.pairs.forEach((pr, i) => pairs.push([g, pr, i])));
   const singles = rep.groups.filter(g => g.status === 'single'), bad = rep.errors, wr = rep.warns;
-  const banner = !rep.linked ? `<div class="sev info">No connector alias is shared between harnesses yet. Give the two halves of a mated pair the same alias (select a connector, then Alias in the Assembly panel) and they are linked here, with their pinouts checked against each other.</div>`
+  const banner = !rep.linked ? `<div class="sev info">No connector alias is shared between harnesses yet. Pair the two halves of each mated connector with Link two connectors… (or give them the same alias) and they are linked here, with their pinouts checked against each other. Connectors that merely share a name are not linked unless you say so.</div>`
     : bad ? `<div class="sev error">${bad} linked connector${bad === 1 ? '' : 's'} with a pinout that does not match. Fix these before building.</div>` : wr ? `<div class="sev warn">${wr} linked connector${wr === 1 ? '' : 's'} to check.</div>` : `<div class="sev ok">${rep.linked === 1 ? 'The linked connector has a matching pinout.' : 'All ' + rep.linked + ' linked connectors have matching pinouts.'}</div>`;
   const hrows = cards.map(c => {
     const d = c.d, Rd = c.cur ? R : computeRoutes(d), cl = cutlist(d, Rd), tot = cl.reduce((a, x) => a + (x.length || 0), 0);
@@ -6704,11 +6711,11 @@ function projectPageHtml() {
     const nl = c.rows.filter(r => r.g.status !== 'single').length;
     return `<tr><td><b>${esc(d.name)}</b>${c.cur ? ' <span class="tag">open</span>' : ''}</td><td>${esc(meta.no || '')}</td><td>${esc(meta.rev || '')}</td><td class="n">${c.conns}</td><td class="n">${nl}</td><td class="n">${c.wires}</td><td class="n">${bulkStr(tot / 12)}</td><td><span class="pill ${er ? 'bad' : wa ? 'warn' : 'ok'}">${er ? er + ' errors' : wa ? wa + ' warnings' : 'No errors'}</span></td><td><button class="btn sm" data-act="pjopen" data-h="${c.h.id}">Open</button></td></tr>`;
   }).join('');
-  return `<div class="tbar"><b>Project page</b><span class="hint">${esc(p.name)}: ${p.harnesses.length} harness${p.harnesses.length === 1 ? '' : 'es'}, ${rep.linked} linked connector${rep.linked === 1 ? '' : 's'}. Scroll or pinch to zoom, drag the background to move around, drag a card header to move the card, tap a header or a connector to open it.</span><span class="sp"></span><button class="btn sm primary" data-act="addh">Add harness…</button><button class="btn sm" data-act="pjpair" title="Give two connectors one alias so their pinouts are checked">Link two connectors…</button>${nmCount ? `<button class="btn sm" data-act="pjname" title="Give connectors that share a name between harnesses a common alias">Link same-named connectors (${nmCount})</button>` : ''}<button class="btn sm" data-act="pgzi" title="Zoom in">＋</button><button class="btn sm" data-act="pgzo" title="Zoom out">－</button><button class="btn sm" data-act="pgfit" title="Show every harness">Fit</button><button class="btn sm" data-act="pjtidy">Tidy layout</button><button class="btn sm" data-act="pjcopy">Copy links for Excel</button></div>
+  return `<div class="tbar"><b>Project page</b><span class="hint">${esc(p.name)}: ${p.harnesses.length} harness${p.harnesses.length === 1 ? '' : 'es'}, ${rep.linked} linked connector${rep.linked === 1 ? '' : 's'}. Scroll or pinch to zoom, drag the background to move around, drag a card header to move the card, tap a header or a connector to open it.</span><span class="sp"></span><button class="btn sm primary" data-act="addh">Add harness…</button><button class="btn sm" data-act="pjpair" title="Pair two connectors by hand so their pinouts are checked">Link two connectors…</button>${nmCount ? `<button class="btn sm" data-act="pjname" title="Give connectors that share a name between harnesses a common alias">Link same-named connectors (${nmCount})</button>` : ''}<button class="btn sm" data-act="pgzi" title="Zoom in">＋</button><button class="btn sm" data-act="pgzo" title="Zoom out">－</button><button class="btn sm" data-act="pgfit" title="Show every harness">Fit</button><button class="btn sm" data-act="pjtidy">Tidy layout</button><button class="btn sm" data-act="pjcopy">Copy links for Excel</button></div>
     <div class="pgpage">${banner}<div class="pgwrap" id="pgwrap">${pgSvg(rep, cards, box)}</div>
     <div class="pglegend"><span><i class="pgk ok"></i>Pinouts match</span><span><i class="pgk warn"></i>Check (function text or contact gender differ)</span><span><i class="pgk error"></i>Mismatch (pins or shell / insert differ)</span><span><i class="pgk single"></i>Alias used in one harness only</span></div>
-    <h4 class="pgh">Linked connectors</h4>${pairs.length ? `<table class="t pgt2"><thead><tr><th>Alias</th><th>Harness A</th><th>Harness B</th><th>Pinout check</th><th></th></tr></thead><tbody>${pairs.map(x => pgPairRow(...x)).join('')}</tbody></table>` : '<p class="hint">Nothing linked yet.</p>'}
-    ${singles.length ? `<h4 class="pgh">Aliases used in one harness only</h4><p class="hint">These connectors have no mate in another harness of this project yet (normal for connectors that go to a device or sensor). Give the mating connector the same alias to link them.</p><table class="t"><thead><tr><th>Alias</th><th>Harness</th><th>Connector</th><th>Part number</th></tr></thead><tbody>${singles.map(g => g.members.map(m => `<tr><td><b>${esc(g.alias)}</b></td><td>${esc(m.hname)}</td><td>${esc(m.name)}</td><td class="mono">${esc(m.pn || '')}</td></tr>`).join('')).join('')}</tbody></table>` : ''}
+    <h4 class="pgh">Linked connectors</h4>${pairs.length ? `<table class="t pgt2"><thead><tr><th>Pair</th><th>Harness A</th><th>Harness B</th><th>Pinout check</th><th></th></tr></thead><tbody>${pairs.map(x => pgPairRow(...x)).join('')}</tbody></table>` : '<p class="hint">Nothing linked yet.</p>'}
+    ${singles.length ? `<h4 class="pgh">Aliases used in one harness only</h4><p class="hint">These connectors have no mate in another harness of this project yet (normal for connectors that go to a device or sensor). Use Link to… to pair one by hand, or give the mating connector the same alias.</p><table class="t"><thead><tr><th>Alias</th><th>Harness</th><th>Connector</th><th>Part number</th><th></th></tr></thead><tbody>${singles.map(g => g.members.map(m => `<tr><td><b>${esc(g.alias)}</b></td><td>${esc(m.hname)}</td><td>${esc(m.name)}</td><td class="mono">${esc(m.pn || '')}</td><td class="pgbtns"><button class="btn sm" data-act="pjpair" data-h="${m.hid}" data-n="${m.nid}">Link to…</button></td></tr>`).join('')).join('')}</tbody></table>` : ''}
     <h4 class="pgh">Harnesses</h4><table class="t"><thead><tr><th>Harness</th><th>Dwg no.</th><th>Rev</th><th class="n">Connectors</th><th class="n">Linked</th><th class="n">Wires</th><th class="n">Wire length</th><th>Rule checker</th><th></th></tr></thead><tbody>${hrows}</tbody></table></div>`;
 }
 function pgLinksTsv() {
@@ -6743,8 +6750,8 @@ function pgSync(gkey, i, dir) {
 }
 /* After an alias is typed on a connector: adopt the pinout of its mate when this one has none, otherwise say how the two compare. */
 function afterAlias(nid) {
-  const n = nodeById(doc, nid); if (!n || n.kind !== 'connector' || !aliasKey(n.alias)) return;
-  const p = libProject(lib), rep = linkReport(), g = rep.groups.find(x => x.key === aliasKey(n.alias)); if (!g || g.status === 'single') return;
+  const n = nodeById(doc, nid); if (!n || n.kind !== 'connector' || !linkKey(n)) return;
+  const p = libProject(lib), rep = linkReport(), g = rep.groups.find(x => x.key === linkKey(n)); if (!g || g.status === 'single') return;
   const me = g.members.find(m => m.hid === p.cur && m.nid === nid), pr = g.pairs.find(x => x.a === me || x.b === me); if (!me || !pr) return;
   const other = pr.a === me ? pr.b : pr.a;
   if (!me.pins.length && other.pins.length) {
@@ -6755,15 +6762,18 @@ function afterAlias(nid) {
 }
 /* Short note under the Alias field of a connector */
 function linkBox(n) {
-  if (!n || n.kind !== 'connector' || !aliasKey(n.alias)) return '';
-  const p = libProject(lib), rep = linkReport(), g = rep.groups.find(x => x.key === aliasKey(n.alias)); if (!g) return '';
-  if (g.status === 'single') return `<p class="hint">Alias “${esc(n.alias)}” is used in this harness only. Use the same alias on the mating connector in another harness of this project and the two pinouts are checked against each other.</p>`;
+  if (!n || n.kind !== 'connector') return '';
+  const p = libProject(lib), many = p.harnesses.length > 1, linkBtn = `<button class="btn sm" data-act="pjpair" data-h="${p.cur}" data-n="${n.id}">Link to a connector in another harness…</button>`;
+  if (!linkKey(n)) return !many ? '' : n.link === '' ? `<div class="linkbox"><b>Not linked to any connector.</b> You disconnected it, so no pinout or rule checks run against another harness for it.<div class="lbtn">${linkBtn}${aliasKey(n.alias) ? '<button class="btn sm" data-act="pjfollow" data-n="' + n.id + '">Link by alias again</button>' : ''}</div></div>` : `<div class="lbtn" style="margin:4px 0">${linkBtn}</div>`;
+  const rep = linkReport(), g = rep.groups.find(x => x.key === linkKey(n)); if (!g) return '';
+  const manual = g.manual ? ' (paired by hand)' : '';
+  if (g.status === 'single') return `<p class="hint">${g.manual ? 'Paired by hand, but the other connector is gone.' : 'Alias “' + esc(n.alias) + '” is used in this harness only.'} Link it to its mate in another harness of this project and the two pinouts are checked against each other.</p>${many ? `<div class="lbtn">${linkBtn}${g.manual ? '<button class="btn sm" data-act="pjfollow" data-n="' + n.id + '">Follow the alias again</button>' : ''}</div>` : ''}`;
   const mine = g.pairs.filter(pr => (pr.a.hid === p.cur && pr.a.nid === n.id) || (pr.b.hid === p.cur && pr.b.nid === n.id));
   return mine.map(pr => {
     const me = pr.a.hid === p.cur && pr.a.nid === n.id ? pr.a : pr.b, other = me === pr.a ? pr.b : pr.a, dir = me === pr.a ? 'ba' : 'ab', idx = g.pairs.indexOf(pr);
-    return `<div class="linkbox ${pr.sev}"><b>Mates with ${esc(other.hname)} › ${esc(other.name)}</b> <span class="mono">${esc(other.pn || '')}</span><br>${pr.sev === 'ok' ? `Pinout matches (${pr.diff.shared} pins).` : pr.issues.map(x => esc(x.msg)).join('<br>')}
-      <div class="lbtn">${pr.sev !== 'ok' && (pr.diff.onlyA.length || pr.diff.onlyB.length || pr.diff.noPins || pr.diff.fnDiff.length) ? `<button class="btn sm" data-act="pjsync" data-g="${esc(g.key)}" data-i="${idx}" data-dir="${dir}">Copy its pinout here</button>` : ''}<button class="btn sm" data-act="pjopen" data-h="${other.hid}" data-n="${other.nid}">Open it</button><button class="btn sm" data-act="projpage">Project page</button></div></div>`;
-  }).join('');
+    return `<div class="linkbox ${pr.sev}"><b>Mates with ${esc(other.hname)} › ${esc(other.name)}</b>${manual} <span class="mono">${esc(other.pn || '')}</span><br>${pr.sev === 'ok' ? `Pinout matches (${pr.diff.shared} pins).` : pr.issues.map(x => esc(x.msg)).join('<br>')}
+      <div class="lbtn">${pr.sev !== 'ok' && (pr.diff.onlyA.length || pr.diff.onlyB.length || pr.diff.noPins || pr.diff.fnDiff.length) ? `<button class="btn sm" data-act="pjsync" data-g="${esc(g.key)}" data-i="${idx}" data-dir="${dir}">Copy its pinout here</button>` : ''}<button class="btn sm" data-act="pjopen" data-h="${other.hid}" data-n="${other.nid}">Open it</button><button class="btn sm" data-act="pjunlink" data-h="${me.hid}" data-n="${me.nid}" title="Stop treating these two connectors as a mated pair">Disconnect</button><button class="btn sm" data-act="projpage">Project page</button></div></div>`;
+  }).join('') + (mine.length ? '' : `<p class="hint">Linked group “${esc(g.alias)}”.</p>`);
 }
 
 /* ---- dragging the cards ---- */
@@ -9757,7 +9767,7 @@ function orgMap() {
   if (ORG && ORGKEY === key) return ORG;
   ORG = new Map(); ORGKEY = key;
   if (doc.settings.showOrg === false) return ORG;
-  try { const docOf = h => projDocOf(p, h), groups = libAliasGroups(p, docOf); doc.nodes.forEach(n => { if (n.kind === 'connector' && aliasKey(n.alias)) { const m = trConnOrigins(p, docOf, p.cur, n.id, groups); if (m.size) ORG.set(n.id, m); } }); } catch (e) { /* tracing is a convenience: never block drawing */ }
+  try { const docOf = h => projDocOf(p, h), groups = libAliasGroups(p, docOf); doc.nodes.forEach(n => { if (n.kind === 'connector' && linkKey(n)) { const m = trConnOrigins(p, docOf, p.cur, n.id, groups); if (m.size) ORG.set(n.id, m); } }); } catch (e) { /* tracing is a convenience: never block drawing */ }
   return ORG;
 }
 const orgOf = (nid, pin) => { const m = orgMap().get(nid); return (m && pin != null && m.get(pinKey(pin))) || []; };
@@ -11850,23 +11860,31 @@ function addHarnessDlg() {
     <div class="choices"><button class="choice" data-act="import"><b>Import files…</b><span>RapidHarness Excel exports (one harness per file), or files saved from KabelbauMeister.</span></button><button class="choice" data-act="newh"><b>Start a new, empty harness</b><span>Draw it here from scratch.</span></button></div>
     ${rows ? '<h4 style="margin:14px 0 6px;font-size:13px">Bring one in from another project</h4><p class="hint">Copy in keeps the original where it is. Move in takes it out of the other project.</p>' + rows : ''}`, foot: '<button class="btn" data-act="closedlg">Close</button>' });
 }
-function pairDlg() {
+function pairDlg(pre) {
   const p = libProject(lib), docOf = h => projDocOf(p, h), sug = libSuggestPairs(p, docOf);
   S.pairSug = sug;
   const opts = p.harnesses.map(h => { const d = docOf(h); return `<optgroup label="${esc(h.id === p.cur ? doc.name : h.name)}">${d.nodes.filter(n => n.kind === 'connector' && !n.devName).map(n => `<option value="${h.id}|${n.id}">${esc(n.name)}${n.alias && n.alias !== n.name ? ' (alias ' + esc(n.alias) + ')' : ''} · ${pinList(n).length} pin${pinList(n).length === 1 ? '' : 's'}</option>`).join('')}</optgroup>`; }).join('');
   const rows = sug.map((x, i) => `<div class="hwrap"><span class="hrow static"><b>${esc(x.a.n.name)}</b> ↔ <b>${esc(x.b.n.name)}</b><small>${esc(x.a.h.name)} / ${esc(x.b.h.name)}${x.overlap >= 0.5 ? ' · pins overlap' : ''}</small></span><button class="btn sm" data-act="pairsug" data-i="${i}">Link</button></div>`).join('');
-  showDlg({ title: 'Link two connectors', body: `<p class="hint">The two halves of a mated pair get one alias, and their pinouts are then checked against each other. Use this when the connectors have different names in each harness.</p>
+  showDlg({ title: 'Link two connectors', body: `<p class="hint">Pair the two halves of one mated connector, even when they have different names, or when several connectors share a name (COM plugs, chassis plugs). Their pinouts are then checked against each other, and the rule checker uses exactly this pairing. Names and aliases are not changed. To break a pairing, use Disconnect on the Project page or in the connector's Assembly panel.</p>
     ${sug.length ? `<h4 style="margin:6px 0;font-size:13px">Likely pairs</h4><div class="hrows">${rows}</div>` : ''}
     <h4 style="margin:12px 0 6px;font-size:13px">Choose two connectors</h4>
     <div class="two"><label class="fld"><span>Connector 1</span><select id="pra">${opts}</select></label><label class="fld"><span>Connector 2</span><select id="prb">${opts}</select></label></div>
-    <label class="fld"><span>Shared alias (leave as is to use the first name)</span><input id="pralias" placeholder="Bulkhead 1"></label>`, foot: '<button class="btn primary" data-act="pairgo">Link them</button><button class="btn" data-act="closedlg">Close</button>' });
-  const sb = $('#prb'); if (sb && sb.options.length > 1) { const first = p.harnesses.find(h => h.id !== p.cur) || p.harnesses[0]; const o = [...sb.options].find(x => x.value.startsWith(first.id + '|')); if (o) sb.value = o.value; }
+`, foot: '<button class="btn primary" data-act="pairgo">Link them</button><button class="btn" data-act="closedlg">Close</button>' });
+  if (pre && pre.h) { const sa = $('#pra'), o = sa && [...sa.options].find(x => x.value === pre.h + '|' + pre.n); if (o) sa.value = o.value; }
+  const sb = $('#prb'); if (sb && sb.options.length > 1) { const first = p.harnesses.find(h => h.id !== ((pre && pre.h) || p.cur)) || p.harnesses[0]; const o = [...sb.options].find(x => x.value.startsWith(first.id + '|')); if (o) sb.value = o.value; }
 }
 function pairApply(ha, na, hb, nb, alias) {
   const p = libProject(lib), da = projDocOf(p, p.harnesses.find(h => h.id === ha)), db = projDocOf(p, p.harnesses.find(h => h.id === hb)), A = nodeById(da, na), B = nodeById(db, nb);
   if (!A || !B) return;
   if (ha === hb) { toast('Pick connectors from two different harnesses.', true); return; }
-  save(true); const al = libLinkPair(A, B, alias); save(true); S.dirty = true; render(); toast('Linked "' + A.name + '" and "' + B.name + '" with the alias "' + al + '". Their pinouts are checked on the Project page.');
+  save(true); libLinkPair(A, B); save(true); S.dirty = true; render(); toast('Paired ' + A.name + ' (' + p.harnesses.find(h => h.id === ha).name + ') with ' + B.name + ' (' + p.harnesses.find(h => h.id === hb).name + '). Their pinouts are checked on the Project page.');
+}
+/* Disconnect one connector from its pairing (it stays in its harness, with its alias; it just stops being a mated half). */
+function unlinkAsk(hid, nid) {
+  const p = libProject(lib), h = p.harnesses.find(x => x.id === hid), d = h && projDocOf(p, h), n = d && nodeById(d, nid); if (!n) return;
+  const rep = linkReport(), g = rep.groups.find(x => x.key === linkKey(n)), other = g ? g.members.filter(m => !(m.hid === hid && m.nid === nid)).map(m => m.hname + ' › ' + m.name).join(', ') : '';
+  S.ask = { cb: () => { save(true); libUnlink(n); save(true); S.dirty = true; render(); toast('Disconnected ' + n.name + ' (' + h.name + '). It is no longer checked against another harness. Use Link to… to pair it again.'); } };
+  showDlg({ title: 'Disconnect this pairing?', body: `<p class="hint"><b>${esc(n.name)}</b> in ${esc(h.name)} stops being the mate of ${esc(other || 'the other connector')}. Neither connector is deleted and no wires change; the pinout and rule checks between them stop. Undo does not reach into other harnesses; pair them again with Link two connectors… if you change your mind.</p>`, foot: '<button class="btn primary" data-act="confirmok">Disconnect</button><button class="btn" data-act="closedlg">Cancel</button>' });
 }
 function nameLinkDlg() {
   const p = libProject(lib), m = libNameMatches(p, h => projDocOf(p, h));
@@ -11913,8 +11931,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 110;
-const APP_NOTES = ["Project page: zoom with the scroll wheel or pinch, + / - / Fit buttons, drag the background to move around, tap a harness header to open it","New Clean Top View sheet and PDF option: a tidy outline drawing (plain connector symbols, branch lengths, title block) for printing","Splices have connection tables and their own connection cards"];
+const APP_BUILD = 111;
+const APP_NOTES = ["Project page: pair connectors by hand and disconnect pairings. Same name no longer means linked unless you say so","Link to… on any connector, Disconnect on every pairing, in the Project page and in the connector's Assembly panel","Rule checker, pin origins and mating checks use exactly your pairings","Project page zoom and the Clean Top View printout from build 110"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -12621,9 +12639,11 @@ function act(a, el, e) {
     case 'hxfer': { const pid = el.dataset.p, hid = el.dataset.h, copy = el.dataset.mode === 'copy', p0 = libProject(lib, pid), h0 = p0.harnesses.find(x => x.id === hid); closeDlg(); pickProjectDlg((copy ? 'Copy "' : 'Move "') + h0.name + '" to…', (copy ? 'A copy goes into the project you pick; the original stays here.' : 'The harness moves into the project you pick and its connector aliases are checked against the harnesses there.'), pid, tid => transferHarness(pid, hid, tid, copy)); break; }
     case 'pickproj': { const cb = S.pickCb, tid = el.dataset.p; if (tid !== '__new') { closeDlg(); if (cb) cb(tid); break; } closeDlg(); askDlg('New project', 'Project name (a customer, a car, a job)', 'New project', v => { save(true); const keep = lib.cur, np = libAddProject(lib, v); lib.cur = keep; if (cb) cb(np.id); }); break; }
     case 'pjname': nameLinkDlg(); break;
-    case 'pjpair': pairDlg(); break;
+    case 'pjpair': pairDlg(el.dataset.h ? { h: el.dataset.h, n: el.dataset.n } : null); break;
+    case 'pjunlink': unlinkAsk(el.dataset.h, el.dataset.n); break;
+    case 'pjfollow': { const n = nodeById(doc, el.dataset.n); if (n) { commit(() => libFollowAlias(n)); toast('This connector follows its alias again.'); } break; }
     case 'pairsug': { const x = (S.pairSug || [])[Number(el.dataset.i)]; if (x) { closeDlg(); pairApply(x.a.h.id, x.a.n.id, x.b.h.id, x.b.n.id, ''); } break; }
-    case 'pairgo': { const [ha, na] = ($('#pra').value || '').split('|'), [hb, nb] = ($('#prb').value || '').split('|'), al = ($('#pralias').value || '').trim(); if (ha === hb) { toast('Pick connectors from two different harnesses.', true); break; } closeDlg(); pairApply(ha, na, hb, nb, al); break; }
+    case 'pairgo': { const [ha, na] = ($('#pra').value || '').split('|'), [hb, nb] = ($('#prb').value || '').split('|'), al = ''; if (ha === hb) { toast('Pick connectors from two different harnesses.', true); break; } closeDlg(); pairApply(ha, na, hb, nb, al); break; }
     case 'clrimport': commit(() => { delete doc.import; }); toast('Import notes cleared.'); break;
     case 'pdfdlg': pdfDlg(); break;
     case 'pdfgo': pdfGo(); break;
@@ -12943,7 +12963,7 @@ function prcChange(t) {
 function mateDialog(nid) {
   const n = nodeById(doc, nid); if (!n || n.kind !== 'connector') return;
   if (!n.pn) { toast(lab(n) + ' has no part number yet. Pick its part (Pin layout or Swap part) and its mate can be found.', true); return; }
-  const r = mtCandidates(CAT, n.pn), alias = (n.alias || '').trim() || lab(n), proj = libProject(lib), rep = linkReport(), g = rep.groups.find(x => x.key === aliasKey(alias));
+  const r = mtCandidates(CAT, n.pn), alias = (n.alias || '').trim() || lab(n), proj = libProject(lib), rep = linkReport(), g = rep.groups.find(x => x.key === (linkKey(n) || aliasKey(alias)));
   const others = g ? g.members.filter(m => !(m.hid === proj.cur && m.nid === n.id)) : [];
   S.mate = { nid, r, alias };
   const src = r.src, sd = src ? (src.t || src.f || '') : (n.desc || '');
@@ -12987,7 +13007,7 @@ function pinChartRows(n) {
 function pinChartDlg(nid) {
   const n = nodeById(doc, nid); if (!n || n.kind !== 'connector') return;
   if (!pinList(n).length) { toast(lab(n) + ' has no pin list yet.', true); return; }
-  const alias = (n.alias || '').trim(), proj = libProject(lib), g = alias ? linkReport().groups.find(x => x.key === aliasKey(alias)) : null, mates = g ? g.members.filter(m => m.hid !== proj.cur) : [];
+  const alias = (n.alias || '').trim(), proj = libProject(lib), g = linkKey(n) ? linkReport().groups.find(x => x.key === linkKey(n)) : null, mates = g ? g.members.filter(m => m.hid !== proj.cur) : [];
   const rows = pinChartRows(n), any = rows.some(r => r.from.length), nameable = rows.filter(r => !r.fn && r.from.some(o => o.fn)).length;
   S.pc = { nid };
   const note = !alias ? 'This connector has no alias, so nothing links it to a mating connector. Set the same alias on both halves (or use Add mate on new drawing) and this chart shows where each pin comes from.'
@@ -13682,6 +13702,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
+window.__hb.pj = { linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib) };
 });</script>
 
 </body></html>

@@ -1,14 +1,26 @@
 {
- "build": 110,
+ "build": 111,
  "released": "2026-12-18",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Project page: zoom with the scroll wheel or pinch, + / - / Fit buttons, drag the background to move around, tap a harness header to open it",
-  "New Clean Top View sheet and PDF option: a tidy outline drawing (plain connector symbols, branch lengths, title block) for printing",
-  "Splices have connection tables and their own connection cards"
+  "Project page: pair connectors by hand and disconnect pairings. Same name no longer means linked unless you say so",
+  "Link to… on any connector, Disconnect on every pairing, in the Project page and in the connector's Assembly panel",
+  "Rule checker, pin origins and mating checks use exactly your pairings",
+  "Project page zoom and the Clean Top View printout from build 110"
  ],
  "history": [
+  {
+   "build": 111,
+   "date": "2026-12-18",
+   "notes": [
+    "Project page: pair connectors by hand and disconnect pairings. Same name no longer means linked unless you say so",
+    "Link to… on any connector, Disconnect on every pairing, in the Project page and in the connector's Assembly panel",
+    "Rule checker, pin origins and mating checks use exactly your pairings",
+    "Project page zoom and the Clean Top View printout from build 110"
+   ],
+   "required": false
+  },
   {
    "build": 110,
    "date": "2026-12-18",

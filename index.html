@@ -3312,7 +3312,7 @@ function msCompletePins(n) {
 function msCompleteDoc(d) {
   const out = []; try { (d.nodes || []).forEach(n => { const r = msCompletePins(n); if (r) out.push({ n, r }); }); } catch (e) { }
   const reord = out.filter(o => o.r.moved), addd = out.filter(o => !o.r.moved);
-  if (addd.length) setTimeout(() => toast('Added the missing cavities to ' + addd.map(o => `${lab(o.n)} (${o.r.added.length})`).join(', ') + ' from the part number' + (addd.some(o => o.r.stray.length) ? '. Pin ' + addd.flatMap(o => o.r.stray).join(', ') + ' is not on that insert, check it' : '') + '.'), 700);
+  if (addd.length) setTimeout(() => toast('Added the missing cavities to ' + addd.map(o => `${lab(o.n)} (${o.r.added.length})`).join(', ') + ' from the part number' + (addd.some(o => o.r.stray.length) ? '. Pin ' + addd.flatMap(o => o.r.stray).join(', ') + ' is not on that insert. To remove it, open Bump pins (the ⇅ button) and it is already chosen for you' : '') + '.'), 700);
   if (reord.length) setTimeout(() => toast('Pin ' + reord.flatMap(o => o.r.stray).join(', ') + ' on ' + reord.map(o => lab(o.n)).join(', ') + ' is not on that insert. It now sits in its place in the pin order instead of at the end. Check it against the connector drawing.'), addd.length ? 4500 : 700);
   return out.length;
 }
@@ -12032,8 +12032,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 118;
-const APP_NOTES = ["Connector drawing: a pin that is not on the Mil-Spec insert (like l) no longer throws the drawing off. The real insert layout stays, HH in the center, and the extra pin is drawn below","Bump pins: says toward the center or toward the outside, and marks pins that are not on the insert"];
+const APP_BUILD = 119;
+const APP_NOTES = ["Bump pins can remove a pin that is not on the insert (like l) and shift the other wires so every wire sits on a real pin, in one step","Bump pins picks the direction that has room, lists the free pins, and offers the other way when one way is full"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -12860,6 +12860,7 @@ function act(a, el, e) {
     case 'pinchart': pinChartDlg(el.dataset.n); break;
     case 'pcname': pinChartName(); break;
     case 'pccopy': pinChartCopy(); break;
+    case 'bumpdir': if (S.bump) { S.bump.dir = el.dataset.d === 'before' ? 'before' : 'after'; bumpDraw(); } break;
     case 'bumpgo': bumpApply(false); break;
     case 'bumpadd': bumpApply(true); break;
     case 'layedit': { const n = selNode(); if (n) layoutDialog(n.id); break; }
@@ -13148,6 +13149,7 @@ function bumpPlan(nid, pin, dir, stop) {
     return res;
   }
   run.forEach(i => ends[i].forEach(e => res.moves.push({ w: e.w, side: e.s, from: pins[i], to: pins[i + step] })));
+  res.landing = pins[far];
   return res;
 }
 function bumpDialog(nid, pin) {
@@ -13155,12 +13157,17 @@ function bumpDialog(nid, pin) {
   if (!pins.length) { toast('This connector has no pin list yet. Add its pins first.', true); return; }
   const used = pins.filter(p => pinUsed(nid, p));
   S.bump = { nid, pin: pin && pins.includes(pin) ? pin : (used[0] || pins[0]), dir: 'after', stop: false };
+  { const ins = msPinNames(n.pn || n.cat || ''), is = ins ? new Set(ins) : null, st = is ? pins.filter(p => !is.has(p)) : [];
+    S.bump.rm = false;
+    if (st.length) { const sp = st.find(p => pinUsed(nid, p)) || st[0]; S.bump.pin = sp; S.bump.rm = true; S.bump.fromStray = true; }
+    const a = bumpPlan(nid, S.bump.pin, 'after', false), b = bumpPlan(nid, S.bump.pin, 'before', false); if (a.error && !b.error) S.bump.dir = 'before'; }
   showDlg({ title: 'Bump pins: ' + lab(n), body: '<div id="bumpbody"></div>', foot: '<button class="btn primary" data-act="bumpgo">Bump</button><button class="btn" data-act="bumpadd" title="Bump, then start a new wire from the pin that was freed">Bump, then add a wire here</button><button class="btn" data-act="closedlg">Cancel</button>' });
   bumpDraw();
 }
 function bumpDraw() {
   const b = S.bump; if (!b) return; const n = nodeById(doc, b.nid), pins = pinList(n), pl = bumpPlan(b.nid, b.pin, b.dir, b.stop), box = $('#bumpbody'); if (!box) return;
   const nx = pins[pins.indexOf(b.pin) + (b.dir === 'before' ? -1 : 1)];
+  const alt = bumpPlan(b.nid, b.pin, b.dir === 'after' ? 'before' : 'after', b.stop), freeP = pins.filter(p => !pinUsed(b.nid, p));
   const insN = msPinNames(n.pn || n.cat || ''), insSet = insN ? new Set(insN) : null, LY = (() => { try { return layoutOf(n); } catch (e) { return null; } })(), rad = {};
   if (LY && LY.pins) LY.pins.forEach(p => { rad[p.name] = Math.hypot(p.x, p.y); });
   const way = (a, c) => { if (rad[a] === undefined || rad[c] === undefined || !LY || LY.stray && (LY.stray.includes(a) || LY.stray.includes(c))) return ''; const d = rad[c] - rad[a]; return Math.abs(d) < 6 ? ', same ring' : d < 0 ? ', toward the center' : ', toward the outside'; };
@@ -13169,17 +13176,23 @@ function bumpDraw() {
     <label class="chk"><input type="radio" name="bumpdir" value="after" ${b.dir === 'after' ? 'checked' : ''}> Bump this pin and all pins after it to the next position (${esc(b.pin)} goes to ${esc(pins[pins.indexOf(b.pin) + 1] || 'nothing')}${way(b.pin, pins[pins.indexOf(b.pin) + 1])})</label>
     <label class="chk"><input type="radio" name="bumpdir" value="before" ${b.dir === 'before' ? 'checked' : ''}> Bump this pin and all pins before it to the previous position (${esc(b.pin)} goes to ${esc(pins[pins.indexOf(b.pin) - 1] || 'nothing')}${way(b.pin, pins[pins.indexOf(b.pin) - 1])})</label>
     <label class="chk"><input type="checkbox" id="bumpstop" ${b.stop ? 'checked' : ''}> Stop at the first empty pin (wires beyond it stay where they are)</label>
-    ${pl.error ? `<p class="hint err"><b>${esc(pl.error)}</b></p>` : pl.note ? `<p class="hint">${esc(pl.note)}</p>` : `<p class="hint"><b>${pl.moves.length} wire end${pl.moves.length === 1 ? '' : 's'} will move. Pin ${esc(b.pin)} will be free${nx ? '' : ''}.</b></p><div class="bumpl">${pl.moves.map(m => `<div><span class="mono">${esc(m.w.ref)}</span> ${m.side === 'from' ? 'from' : 'to'} end: pin ${esc(m.from)} → ${esc(m.to)} <span class="hint">(other end ${esc(endLabel(m.side === 'from' ? m.w.toN : m.w.fromN, m.side === 'from' ? m.w.toP : m.w.fromP))})</span></div>`).join('')}</div>`}`;
-  $('#bumppin').addEventListener('change', e => { b.pin = e.target.value; bumpDraw(); });
+    <label class="chk"><input type="checkbox" id="bumprm" ${b.rm ? 'checked' : ''}> Remove pin <b>${esc(b.pin)}</b> from this connector afterwards${insSet && !insSet.has(b.pin) ? ' (it is not a cavity on this insert)' : ''}</label>
+    <p class="hint">Free pins on this connector: ${freeP.length ? esc(freeP.join(', ')) : 'none'}.</p>
+    ${pl.error ? `<p class="hint err"><b>${esc(pl.error)}</b></p>${alt && !alt.error ? `<p class="hint"><b>The other way works:</b> ${esc(b.dir === 'after' ? 'shifting toward the previous pins' : 'shifting toward the next pins')}${esc(way(b.pin, pins[pins.indexOf(b.pin) + (b.dir === 'after' ? -1 : 1)]))} moves ${alt.moves.length} wire end${alt.moves.length === 1 ? '' : 's'} and uses free pin ${esc(alt.landing)}. <button class="btn sm" data-act="bumpdir" data-d="${b.dir === 'after' ? 'before' : 'after'}">Use that way</button></p>` : ''}` : pl.note ? `<p class="hint">${esc(pl.note)}</p>` : `<p class="hint"><b>${pl.moves.length} wire end${pl.moves.length === 1 ? '' : 's'} will move. Pin ${esc(b.pin)} will be free${nx ? '' : ''}.</b></p><div class="bumpl">${pl.moves.map(m => `<div><span class="mono">${esc(m.w.ref)}</span> ${m.side === 'from' ? 'from' : 'to'} end: pin ${esc(m.from)} → ${esc(m.to)} <span class="hint">(other end ${esc(endLabel(m.side === 'from' ? m.w.toN : m.w.fromN, m.side === 'from' ? m.w.toP : m.w.fromP))})</span></div>`).join('')}</div>`}`;
+  $('#bumppin').addEventListener('change', e => { b.pin = e.target.value; if (insSet) b.rm = !insSet.has(b.pin); bumpDraw(); });
   $$('#bumpbody [name="bumpdir"]').forEach(r => r.addEventListener('change', () => { b.dir = r.value; bumpDraw(); }));
   $('#bumpstop').addEventListener('change', e => { b.stop = e.target.checked; bumpDraw(); });
+  $('#bumprm').addEventListener('change', e => { b.rm = e.target.checked; bumpDraw(); });
 }
 function bumpApply(addWire) {
   const b = S.bump; if (!b) return; const pl = bumpPlan(b.nid, b.pin, b.dir, b.stop);
   if (pl.error) { toast(pl.error, true); return; }
-  const n = nodeById(doc, b.nid); closeDlg();
-  if (pl.moves.length) commit(() => { pl.moves.forEach(m => { m.w[m.side + 'P'] = m.to; }); });
-  toast(pl.moves.length ? 'Moved ' + pl.moves.length + ' wire end' + (pl.moves.length === 1 ? '' : 's') + ' on ' + lab(n) + '. Pin ' + b.pin + ' is free.' : pl.note);
+  const n = nodeById(doc, b.nid), rm = !!b.rm && !addWire, nm = lab(n); closeDlg();
+  if (pl.moves.length || rm) commit(() => {
+    pl.moves.forEach(m => { m.w[m.side + 'P'] = m.to; });
+    if (rm) { const nn = nodeById(doc, b.nid); nn.pins = pinList(nn).filter(p => p !== b.pin).join(','); }
+  });
+  toast((pl.moves.length ? 'Moved ' + pl.moves.length + ' wire end' + (pl.moves.length === 1 ? '' : 's') + ' on ' + nm + '. ' : '') + (rm ? 'Pin ' + b.pin + ' is removed from the connector.' : 'Pin ' + b.pin + ' is free.') + (pl.moves.length ? '' : (rm ? '' : ' ' + pl.note)));
   if (addWire) { S.sel = { type: 'node', id: b.nid }; S.form.fromN = b.nid; S.form.fromP = b.pin; S.form.toN = ''; S.form.toP = ''; S.ltab = 'connections'; S.newOpen = true; render(); }
 }
 /* ---------- pin layout editor ---------- */

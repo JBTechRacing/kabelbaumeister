@@ -1,19 +1,19 @@
 {
- "build": 118,
+ "build": 119,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Connector drawing: a pin that is not on the Mil-Spec insert (like l) no longer throws the drawing off. The real insert layout stays, HH in the center, and the extra pin is drawn below",
-  "Bump pins: says toward the center or toward the outside, and marks pins that are not on the insert"
+  "Bump pins can remove a pin that is not on the insert (like l) and shift the other wires so every wire sits on a real pin, in one step",
+  "Bump pins picks the direction that has room, lists the free pins, and offers the other way when one way is full"
  ],
  "history": [
   {
-   "build": 118,
+   "build": 119,
    "date": "2026-12-19",
    "notes": [
-    "Connector drawing: a pin that is not on the Mil-Spec insert (like l) no longer throws the drawing off. The real insert layout stays, HH in the center, and the extra pin is drawn below",
-    "Bump pins: says toward the center or toward the outside, and marks pins that are not on the insert"
+    "Bump pins can remove a pin that is not on the insert (like l) and shift the other wires so every wire sits on a real pin, in one step",
+    "Bump pins picks the direction that has room, lists the free pins, and offers the other way when one way is full"
    ],
    "required": false
   }

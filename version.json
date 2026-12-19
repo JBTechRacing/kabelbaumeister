@@ -1,15 +1,24 @@
 {
- "build": 123,
+ "build": 124,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Updates: the download now retries by itself, and an Update now button appears if it ever stalls",
-  "Branch callout stays clear of the branch and its handles",
-  "Pin functions hidden on the sheet's connection tables by default (View, Pin functions turns them on)",
-  "Add to sheet: the parts list keeps a readable height"
+  "Heat-shrink boots recompiled from ProWire and MilSpecWiring: about 20 new parts (202D9xx, 222D9xx, 222A1xx, 202K short-body, 204W511, 301A028, 322A, 342A side breakouts, 462A) with dimensions from the TE catalog",
+  "Boots listed by series number, then letter, then size code, with a family heading and a Sold by column",
+  "Part pickers list boots in the same order"
  ],
  "history": [
+  {
+   "build": 124,
+   "date": "2026-12-19",
+   "notes": [
+    "Heat-shrink boots recompiled from ProWire and MilSpecWiring: about 20 new parts (202D9xx, 222D9xx, 222A1xx, 202K short-body, 204W511, 301A028, 322A, 342A side breakouts, 462A) with dimensions from the TE catalog",
+    "Boots listed by series number, then letter, then size code, with a family heading and a Sold by column",
+    "Part pickers list boots in the same order"
+   ],
+   "required": false
+  },
   {
    "build": 123,
    "date": "2026-12-19",

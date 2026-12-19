@@ -2599,7 +2599,7 @@ const BOOTS = {
   '202K121-25-0': { dir: 'S', hs: 24, hr: 10.4, js: 24, jr: 5.6, len: 38, ent: 21, maxc: 13, fits: { AS: [7, 8] } },
   '202K132-25-0': { dir: 'S', hs: 30, hr: 14.2, js: 30, jr: 5.9, len: 55, ent: 32, fits: { AS: [10] } },
   '202K142-25-0': { dir: 'S', hs: 31, hr: 18, js: 31, jr: 7.1, len: 67, ent: 35, maxc: 16, fits: { AS: [12, 14] } },
-  '202K153-25-0': { dir: 'S', hs: 36, hr: 22.4, js: 36, jr: 8.4, len: 80, ent: 42, fits: { AS: [16, 18] } },
+  '202K153-25-0': { dir: 'S', hs: 36, hr: 22.4, js: 36, jr: 8.4, len: 80, ent: 42, maxc: 19, fits: { AS: [16, 18] } },
   '202K163-25-0': { dir: 'S', hs: 43, hr: 28.2, js: 43, jr: 9.9, len: 99, ent: 61, fits: { AS: [20, 22] } },
   '222K121-25-0': { dir: 'R', hs: 24, hr: 10.4, js: 24, jr: 5.6, len: 25, ent: 25, maxc: 13, fits: { AS: [7, 8] } },
   '222K132-25-0': { dir: 'R', hs: 30, hr: 14.2, js: 30, jr: 5.9, len: 32, ent: 27, fits: { AS: [10] } },
@@ -2610,7 +2610,7 @@ const BOOTS = {
   '224W221-25-0': { dir: 'R', hs: 11, hr: 9.3, js: 11, jr: 2.1, len: 12.3, ent: 13, fits: { ASL: [6], ASDD: [6] } },
   '204W221-25-G03-0': { dir: 'S', hs: 11, hr: 7.8, js: 11, jr: 1.9, len: 19, ent: 6.5, fits: { ASU: [3] } },
   '224W221-25-G03-0': { dir: 'R', hs: 11, hr: 7.8, js: 11, jr: 1.9, len: 12.3, ent: 13, fits: { ASU: [3] } },
-  '203W301-25-G02-0': { dir: 'S', hs: 10, hr: 5.8, js: 6, jr: 2.2, len: 19, fits: { ASX: [2] }, guide: 1 },
+  '203W301-25-G02-0': { dir: 'S', hs: 10, hr: 5.8, js: 6, jr: 2.2, len: 19, ent: 11, fits: { ASX: [2] }, guide: 1 },
   '223W601-25-0': { dir: 'R', hs: 10, hr: 6.3, js: 6, jr: 2, len: 12.5, ent: 11.5, fits: { ASX: [2] }, guide: 1 },
   /* TE Raychem Molded Parts Visual Reference Guide, Boot Selection Tables (pp. 23-26). Dimensions are for -3, -4 and -25 materials; the -25-0 ordering code is the family pattern, not confirmed (verify). */
   /* TE customer drawings 202K1XX (issue 16, 2007) and 222K1XX-XX-0 (rev 13, 2019) confirm 174 and 185 (ordering 222K1XX-XX/XX-0, -25 is elastomer). The 222K sized for AS 16 and 18 is 222K152; there is no 222K153. */
@@ -2622,7 +2622,7 @@ const BOOTS = {
   '202K111-25-0': { dir: 'S', hs: 17, hr: 6.9, js: 17, jr: 3, len: 39, guide: 1, verify: 1 },
   '202K232-25-0': { dir: 'S', hs: 25, hr: 13.8, js: 8, jr: 3.3, len: 55, guide: 1, verify: 1 },
   /* 202A111 thru 196: TE customer drawing "Boot, straight, overexpanded" (07/01/15). Same recovered size as the 202A0xx boots below but supplied overexpanded (both ends as supplied for -3, -4, -25); P = length, R = entry. Non-lipped, so never chosen by shell matching. Prowire sells 111 to 174. */
-  '202A111-25-0': { dir: 'S', hs: 16.5, hr: 7.9, js: 16.5, jr: 3.8, len: 25.4, ent: 14.2, guide: 1, verify: 1 },
+  '202A111-25-0': { dir: 'S', hs: 16.5, hr: 7.9, js: 16.5, jr: 3.8, len: 25.4, ent: 14.2, maxc: 11.9, guide: 1, verify: 1 },
   '202A121-25-0': { dir: 'S', hs: 24.6, hr: 9.9, js: 24.6, jr: 5.3, len: 38.1, ent: 21.8, guide: 1, verify: 1 },
   '202A132-25-0': { dir: 'S', hs: 28.4, hr: 14.2, js: 28.4, jr: 6.6, len: 51.3, ent: 27.9, guide: 1, verify: 1 },
   '202A142-25-0': { dir: 'S', hs: 31, hr: 17.8, js: 31, jr: 7.4, len: 66.8, ent: 35.6, guide: 1, verify: 1 },
@@ -2660,11 +2660,11 @@ const BOOTS = {
   '202D296-25-0': { dir: 'S', hs: 69.3, hr: 59.7, js: 69.3, jr: 19.6, len: 203.2, guide: 1, verify: 1 },
   '202D299-25-0': { dir: 'S', hs: 81.8, hr: 67.1, js: 81.8, jr: 22.9, len: 203.2, guide: 1, verify: 1 },
   '222D211-25-0': { dir: 'R', hs: 22.4, hr: 11.4, js: 22.4, jr: 6.4, len: 105.2, ent: 18.5, guide: 1, verify: 1 },
-  '222D221-25-0': { dir: 'R', hs: 25.7, hr: 15, js: 25.7, jr: 7.4, len: 124, ent: 19.8, guide: 1, verify: 1 },
+  '222D221-25-0': { dir: 'R', hs: 25.7, hr: 15, js: 25.7, jr: 7.4, len: 124, ent: 19.8, maxc: 16, guide: 1, verify: 1 },
   '222D232-25-0': { dir: 'R', hs: 29.5, hr: 18.8, js: 29.5, jr: 8.4, len: 146.3, ent: 20.8, guide: 1, verify: 1 },
   '222D242-25-0': { dir: 'R', hs: 34, hr: 22.9, js: 34, jr: 9.7, len: 172.2, ent: 21.8, guide: 1, verify: 1 },
   '222D253-25-0': { dir: 'R', hs: 37.3, hr: 29.5, js: 37.3, jr: 10.4, len: 185.2, ent: 24.4, guide: 1, verify: 1 },
-  '222D263-25-0': { dir: 'R', hs: 43.7, hr: 34, js: 43.7, jr: 12.2, len: 213.6, ent: 27.4, guide: 1, verify: 1 },
+  '222D263-25-0': { dir: 'R', hs: 43.7, hr: 34, js: 43.7, jr: 12.2, len: 213.6, ent: 27.4, maxc: 27.2, guide: 1, verify: 1 },
   '222D274-25-0': { dir: 'R', hs: 50, hr: 41.1, js: 50, jr: 14.2, len: 224.5, ent: 29.5, guide: 1, verify: 1 },
   '222D285-25-0': { dir: 'R', hs: 62.7, hr: 47, js: 62.7, jr: 17.5, len: 227.3, ent: 33.3, guide: 1, verify: 1 },
   '222D296-25-0': { dir: 'R', hs: 69.3, hr: 59.7, js: 69.3, jr: 19.6, len: 233.4, ent: 35.1, guide: 1, verify: 1 },
@@ -2687,12 +2687,43 @@ const BOOTS = {
   '222D196-25-0': { dir: 'R', hs: 81.8, hr: 60.5, js: 81.8, jr: 25.4, len: 117.9, ent: 83.8, guide: 1, verify: 1 },
   '204W201-25-0': { dir: 'S', hs: 10, hr: 5.2, js: 9, jr: 1.5, len: 20, guide: 1, verify: 1 },
   '203W301-25-0': { dir: 'S', hs: 10, hr: 5.8, js: 10, jr: 2.2, len: 29, guide: 1, verify: 1 },
-  '202K111-*-01': { dir: 'S', hs: 17, hr: 6.9, js: 17, jr: 3, len: 29, guide: 1, verify: 1 },
-  '202A111-X-G07': { dir: 'S', hs: 17, hr: 7.9, js: 17, jr: 2.2, len: 25, guide: 1, verify: 1 },
+  '202K111-25-01-0': { dir: 'S', hs: 17, hr: 6.9, js: 17, jr: 3, len: 29, note: 'ProWire 202K(-01) short-body page and Farnell 202K111-25-01-0 (17 / 3 mm, 29 mm long).' },
+  '202A111-25-G07-0': { dir: 'S', hs: 17, hr: 7.9, js: 17, jr: 2.2, len: 25, note: 'G07 modification of 202A111 (reduced cable port). Listed by ProWire; dimensions from the earlier TE sheet, check the drawing.', chk: 1 },
   '224W201-25-0': { dir: 'R', hs: 11, hr: 5.2, js: 9, jr: 1.6, len: 13, ent: 11.5, guide: 1, verify: 1 },
-  '222A511-25-0': { dir: 'R', hs: 2.3, hr: 1.7, js: 2.3, jr: 1, len: 12.7, ent: 6.1, guide: 1, verify: 1 }
+  '222A511-25-0': { dir: 'R', hs: 2.3, hr: 1.7, js: 2.3, jr: 1, len: 12.7, ent: 6.1, guide: 1, verify: 1 },
+  /* ---- Added Dec 18 2026 from the ProWire and MilSpecWiring boot lists (dimensions from the TE Raychem Molded Parts catalog 1654025 section 4, TE/Farnell/DigiKey/Mouser product pages). note = where the numbers came from; chk = a column of the sheet had to be matched by position, compare with the drawing. */
+  '202K121-25-01-0': { dir: 'S', hs: 24, hr: 10.4, js: 24, jr: 5.6, len: 38, maxc: 13, note: 'ProWire 202K(-01) short-body page (datasheet 202k-01).', chk: 1 },
+  '202K132-25-01-0': { dir: 'S', hs: 30, hr: 14.2, js: 30, jr: 5.9, len: 55, note: 'ProWire 202K(-01) short-body page.', chk: 1 },
+  '202K142-25-01-0': { dir: 'S', hs: 31, hr: 18, js: 31, jr: 7.1, len: 67, maxc: 16, note: 'ProWire 202K(-01) short-body page.', chk: 1 },
+  '202K153-25-01-0': { dir: 'S', hs: 36, hr: 22.4, js: 36, jr: 8.4, len: 80, maxc: 19, note: 'ProWire 202K(-01) short-body page; cable range 8.4 to 19 mm per TE.', chk: 1 },
+  '202K111-25-G14-0': { dir: 'S', nodims: 1, note: 'G14 modification of 202K111, listed by ProWire. No separate dimensions published: use 202K111.' },
+  '202K163-25-02-0': { dir: 'S', nodims: 1, note: 'Modification (-02) of 202K163, listed by ProWire. No separate dimensions published: use 202K163.' },
+  '202A111-25-G06-0': { dir: 'S', nodims: 1, note: 'G06 modification of 202A111 (reduced cable port), listed by ProWire. Dimensions not published.' },
+  '202D921-25-0': { dir: 'S', hs: 19.3, hr: 13, js: 6.3, jr: 2.1, len: 60.2, maxc: 4.5, note: 'TE catalog 1654025 p. 4-66 (202D921 to 963); Farnell: 19.3 supplied, 13 recovered, 60.2 long; cable 2.1 to 4.5 mm.', chk: 1 },
+  '202D932-25-0': { dir: 'S', hs: 26.1, hr: 19.1, js: 7.6, jr: 2.6, len: 74.2, maxc: 5.5, note: 'TE catalog 1654025 p. 4-66 (202D921 to 963).', chk: 1 },
+  '202D953-25-0': { dir: 'S', hs: 34.2, hr: 26, js: 9.6, jr: 3.1, len: 84.3, maxc: 6.6, note: 'TE catalog 1654025 p. 4-66 (202D921 to 963).', chk: 1 },
+  '222A111-25-0': { dir: 'R', hs: 17.8, hr: 7.9, js: 9.9, jr: 3.8, len: 17.3, ent: 20.1, maxc: 9.9, note: 'TE catalog p. 4-73 (222A111 to 196, overexpanded); cable range 3.8 to 9.9 mm per TE.', chk: 1 },
+  '222A121-25-0': { dir: 'R', hs: 24.9, hr: 10.2, js: 18, jr: 5.3, len: 21.3, ent: 22.6, note: 'TE catalog p. 4-73 (222A111 to 196).', chk: 1 },
+  '222A132-25-0': { dir: 'R', hs: 30, hr: 14.2, js: 20.6, jr: 6.4, len: 26.9, ent: 26.7, note: 'TE catalog p. 4-73 (222A111 to 196).', chk: 1 },
+  '222A142-25-0': { dir: 'R', hs: 32.5, hr: 17.3, js: 22.9, jr: 6.9, len: 36.6, ent: 30.5, note: 'TE catalog p. 4-73 (222A111 to 196).', chk: 1 },
+  '222A152-25-0': { dir: 'R', hs: 36.1, hr: 21.8, js: 26.4, jr: 8.4, len: 43.7, ent: 35.1, maxc: 26.4, note: 'TE catalog p. 4-73 (222A111 to 196); cable range 8.4 to 26.4 mm per Zoro/TE.', chk: 1 },
+  '222A163-25-0': { dir: 'R', hs: 43.9, hr: 27.4, js: 27.4, jr: 9.4, len: 53.6, ent: 43.9, note: 'TE catalog p. 4-73 (222A111 to 196).', chk: 1 },
+  '222A174-25-0': { dir: 'R', hs: 53.1, hr: 33.8, js: 46.7, jr: 15, len: 75.7, ent: 52.8, note: 'TE catalog p. 4-73 (222A111 to 196).', chk: 1 },
+  '222A185-25-0': { dir: 'R', hs: 67.6, hr: 44.2, js: 54.4, jr: 20.3, len: 97.5, ent: 66, note: 'TE catalog p. 4-73 (222A111 to 196).', chk: 1 },
+  '222A196-25-0': { dir: 'R', hs: 87.6, hr: 55.4, js: 63, jr: 23.4, len: 128, ent: 79.2, note: 'TE catalog p. 4-73 (222A111 to 196).', chk: 1 },
+  '222A111-25-G06-0': { dir: 'R', nodims: 1, note: 'G06 modification of 222A111, listed by ProWire. Dimensions not published.' },
+  '222A111-25-G07-0': { dir: 'R', nodims: 1, note: 'G07 modification of 222A111, listed by ProWire. Dimensions not published.' },
+  '222D921-25-0': { dir: 'R', hs: 19.3, hr: 13, js: 6.3, jr: 2.1, len: 44.5, maxc: 4.5, note: 'TE catalog p. 4-76 (222D921 to 963).', chk: 1 },
+  '222D932-25-0': { dir: 'R', hs: 26.1, hr: 19.1, js: 7.6, jr: 2.6, len: 67.3, maxc: 5.6, note: 'TE catalog p. 4-76; Farnell 67.3 mm long.', chk: 1 },
+  '222D953-25-0': { dir: 'R', hs: 34.2, hr: 26, js: 9.6, jr: 3, len: 81.3, maxc: 6.6, note: 'TE catalog p. 4-76 (222D921 to 963).', chk: 1 },
+  '204W511-25-0': { dir: 'S', hs: 23.9, hr: 9.2, js: 16, jr: 2.8, len: 38, note: 'DigiKey / Farnell 204W511-25-0: 23.9 and 16 mm supplied, 9.2 and 2.8 mm recovered, 38 mm long.', chk: 1 },
+  '223W301-25-0': { dir: 'R', nodims: 1, note: 'Micro 90° boot, big end 10 mm supplied / 5.8 mm recovered (Farnell). Cable port not published.' },
+  '224W511-25-0': { dir: 'R', nodims: 1, note: 'Micro 90° boot listed by ProWire. Dimensions not found.' },
+  '214A521-25-0': { dir: 'S', nodims: 1, note: 'D-sub boot (listed by ProWire and MilSpecWiring), straight. Fits a D-sub shell, not sized by cable. Dimensions not found.' },
+  '234A011-25-0': { dir: 'R', nodims: 1, note: 'D-sub boot, 90°, listed by ProWire. Fits a D-sub shell, not sized by cable. Dimensions not found.' },
+  '1108-4-G': { dir: 'R', nodims: 1, note: '90° boot sold by ProWire (Hellermann/Tyton style, not a Raychem number). Dimensions not found.' }
 };
-const BOOT_SRC = 'Raychem boot dimensions from XTRA Motorsport, Farnell and TE.com product pages and the TE Raychem Molded Parts Visual Reference Guide (Boot Selection Tables, pp. 23-26). Verify with the TE drawing.';
+const BOOT_SRC = 'Raychem boot dimensions from XTRA Motorsport, Farnell, DigiKey, Mouser and TE.com product pages, the TE Raychem Molded Parts Visual Reference Guide (Boot Selection Tables, pp. 23-26) and TE catalog 1654025 section 4. Parts as listed by prowireusa.com and milspecwiring.com (Dec 2026). Verify with the TE drawing.';
 const mmIn = 25.4;
 const _B = (typeof catFind !== 'undefined') ? { catFind, catBase, partHw, catNow } : require('./hw.js');
 const _K = (typeof bundleXS !== 'undefined') ? { bundleXS, nodeById, lab } : require('./core.js');
@@ -2851,7 +2882,24 @@ const TB_SEED = [
   { pn: '382A012-25-0', shape: 'Y', legs: [[6.1, 13.2], [3.3, 6.6], [3.3, 6.6]], src: 'TE Raychem Molded Parts data sheet, 382A012 (H 13.2/6.10, J and K 6.6/3.3 mm).', verify: 1 },
   { pn: '382A023-25-0', shape: 'Y', legs: [[12.4, 26.9], [6.1, 13.2], [6.1, 13.2]], src: 'TE Raychem Molded Parts data sheet, 382A023 (H 26.9/12.4, J and K 13.2/6.10 mm).', verify: 1 },
   { pn: '382A034-25-0', shape: 'Y', legs: [[18, 38.6], [12.4, 26.9], [12.4, 26.9]], src: 'TE Raychem Molded Parts data sheet, 382A034 (H 38.6/18, J and K 26.9/12.4 mm); the -25-0 number is listed by Farnell.', verify: 0 },
-  { pn: '382A046-25-0', shape: 'Y', legs: [[25.9, 55.6], [12.7, 26.9], [12.7, 26.9]], src: 'TE Raychem Molded Parts data sheet, 382A046 (H 55.6/25.9, J and K 26.9/12.7 mm).', verify: 1 }
+  { pn: '382A046-25-0', shape: 'Y', legs: [[25.9, 55.6], [12.7, 26.9], [12.7, 26.9]], src: 'TE Raychem Molded Parts data sheet, 382A046 (H 55.6/25.9, J and K 26.9/12.7 mm).', verify: 1 },
+  /* Added Dec 18 2026 from the ProWire and MilSpecWiring lists. Dimensions: TE catalog 1654025 section 4 (pp. 4-95, 4-96, 4-101), TE and distributor product pages. */
+  { pn: '301A028-25-0', shape: 'T', legs: [[10.2, 20], [10.2, 20], [10.2, 20]], src: 'TE product 497802-000: all three legs 20 mm supplied, 10.2 mm recovered.', verify: 0 },
+  { pn: '322A112-25-0', shape: 'T', legs: [[5.8, 13.2], [5.8, 13.2], [3, 6.6]], src: 'TE catalog p. 4-95 and Farnell 322A112-25-0: run 13.2 / 5.8 mm, side leg 6.6 / 3.0 mm, 52.3 mm long.', verify: 0 },
+  { pn: '322A123-25-0', shape: 'T', legs: [[12.4, 26.9], [12.4, 26.9], [3, 6.6]], src: 'TE catalog p. 4-95 (322A112 to 158): run 26.9 / 12.4 mm, side leg 6.6 / 3.0 mm. The -25-0 suffix follows the family (ProWire lists it); check it.', verify: 1 },
+  { pn: '322A024-25-0', shape: 'T', nodims: true, legs: [[null, null], [null, null], [null, null]], src: 'Listed by MilSpecWiring (unequal T). No dimensions found.', verify: 0 },
+  { pn: '342A012-25-0', shape: 'Y', legs: [[6.9, 13.2], [6.9, 13.2], [3.6, 6.6]], src: '45° side breakout. TE catalog p. 4-96 and DigiKey: body and straight leg 13.2 / 6.9 mm, side leg 6.6 / 3.6 mm, 49.3 mm long. Main leg = body, leg 1 = straight leg, leg 2 = side leg.', verify: 0 },
+  { pn: '342A024-25-0', shape: 'Y', legs: [[12.7, 26.9], [12.7, 26.9], [3.6, 6.6]], src: '45° side breakout. TE catalog p. 4-96 and Mouser: body and straight leg 26.9 / 12.7 mm, side leg 6.6 / 3.6 mm, 92.5 mm long.', verify: 0 },
+  { pn: '342A034-25-0', shape: 'Y', legs: [[13.7, 26.9], [13.7, 26.9], [6.1, 13.2]], src: '45° side breakout. TE catalog p. 4-96 and DigiKey: body and straight leg 26.9 / 13.7 mm, side leg 13.2 / 6.1 mm, 144.8 mm long.', verify: 0 },
+  { pn: '342A048-25-0', shape: 'Y', legs: [[26.9, 55.6], [26.9, 55.6], [6.9, 13.2]], src: '45° side breakout. TE catalog p. 4-96: body and straight leg 55.6 / 26.9 mm, side leg 13.2 / 6.9 mm, 184.9 mm long. Suffix -25-0 follows the family.', verify: 1 },
+  { pn: '342A058-25-0', shape: 'Y', legs: [[26.9, 55.6], [26.9, 55.6], [13.7, 26.9]], src: '45° side breakout. TE catalog p. 4-96: body and straight leg 55.6 / 26.9 mm, side leg 26.9 / 13.7 mm, 203.5 mm long. Suffix -25-0 follows the family.', verify: 1 },
+  { pn: '342A112-25-0', shape: 'Y', legs: [[6.1, 13.2], [6.1, 13.2], [3, 6.6]], src: '45° side breakout. DigiKey 342A112-25-0: body 13.2 / 6.1 mm, side leg 6.6 / 3.0 mm, 44.7 mm long.', verify: 0 },
+  { pn: '342A124-25-0', shape: 'Y', legs: [[12.4, 26.9], [12.4, 26.9], [6.1, 13.2]], src: '45° side breakout. RS 342A124-25-0 and DigiKey: body 26.9 / 12.4 mm, side leg 13.2 / 6.1 mm.', verify: 0 },
+  { pn: '462A011-25-0', shape: 'Y', legs: [[6.6, 13.2], [3.6, 6.6], [3.6, 6.6]], src: 'One-to-three transition (body and three legs). TE catalog p. 4-101 and Rapid 07-4979: body 13.2 / 6.6 mm, each leg 6.6 / 3.6 mm, 46.2 mm long. The boot has three legs; the sheet sizes the main leg and two of them.', verify: 0 },
+  { pn: '462A023-25-0', shape: 'Y', legs: [[13.2, 26.9], [6.9, 13.2], [6.9, 13.2]], src: 'One-to-three transition (body and three legs). TE catalog p. 4-101 and product 820056-000: body 26.9 / 13.2 mm, each leg 13.2 / 6.9 mm, 93.2 mm long. The boot has three legs; the sheet sizes the main leg and two of them.', verify: 0 },
+  { pn: '462A034-25-0', shape: 'Y', legs: [[18.8, 38.6], [9.7, 19.3], [9.7, 19.3]], src: 'One-to-three transition. TE catalog p. 4-101: body 38.6 / 18.8 mm, each leg 19.3 / 9.7 mm, 135.1 mm long. Suffix -25-0 follows the family. The sheet sizes the main leg and two of the three legs.', verify: 1 },
+  { pn: '462A046-25-0', shape: 'Y', legs: [[25.4, 55.6], [12.4, 26.9], [12.4, 26.9]], src: 'One-to-three transition. TE catalog p. 4-101: body 55.6 / 25.4 mm, each leg 26.9 / 12.4 mm, 192 mm long. Suffix -25-0 follows the family. The sheet sizes the main leg and two of the three legs.', verify: 1 },
+  { pn: '462A060-25-0', shape: 'Y', legs: [[54.6, 91.4], [27.4, 45.7], [27.4, 45.7]], src: 'One-to-three transition. TE catalog p. 4-101: body 91.4 / 54.6 mm, each leg 45.7 / 27.4 mm, 390.4 mm long. Suffix -25-0 follows the family. The sheet sizes the main leg and two of the three legs.', verify: 1 }
 ];
 const TB_KEY = 'harness-bench-transitions-v1';
 let TB_USER = [];
@@ -2881,6 +2929,14 @@ const tbEndPort = (b, nid) => Math.round(Number(b.a === nid ? b.pa : b.pb)) || 0
 const TB_FAV_KEY = 'harness-bench-bootfav-v1', TB_FAV_DEFAULT = ['202A', '202K', '222K'];
 let TB_FAV = TB_FAV_DEFAULT.slice();
 const tbFamily = pn => (String(pn || '').match(/^(\d{3}[A-Z])/) || [])[1] || '';
+/* Part number order: series number, then letter, then size code, then the suffix (material, adhesive, modification). 202A111-25-0 < 202A121-25-0 < 202D921-25-0 < 202K111-25-0 < 202K111-25-01-0. Anything that is not a number series (1108-4-G) goes last. */
+function tbKey(pn) { const m = String(pn || '').toUpperCase().match(/^(\d{3})([A-Z])(\d{2,3})(.*)$/); return m ? { ser: +m[1], let: m[2], size: +m[3], rest: m[4] } : { ser: 1e9, let: '', size: 0, rest: String(pn || '') }; }
+function tbCmp(a, b) { const x = tbKey(a), y = tbKey(b); return x.ser - y.ser || (x.let < y.let ? -1 : x.let > y.let ? 1 : 0) || x.size - y.size || x.rest.localeCompare(y.rest, undefined, { numeric: true }); }
+const TB_FAMNAME = { '202A': 'Straight, no lip', '202D': 'Straight, lipped, long (small cables)', '202K': 'Straight, lipped', '203W': 'Micro, straight', '204W': 'Micro, straight, lipped', '214A': 'D-sub, straight', '222A': '90°, no lip', '222D': '90°, lipped, long', '222K': '90°, lipped', '223W': 'Micro, 90°', '224W': 'Micro, 90°, lipped', '234A': 'D-sub, 90°', '301A': 'Tee transition', '322A': 'Tee transition, small side leg', '342A': '45° side breakout', '382A': 'Y transition', '462A': 'One-to-three transition' };
+/* Parts the two sites list. ProWire: every heat-shrink boot category was read. MilSpecWiring: its category pages cannot be read here, so only the parts seen in its search results are marked; absence does not mean it does not sell a part. */
+const TB_PROWIRE = new Set('202K111-25-0 202K111-25-G14-0 202K111-25-01-0 202K121-25-0 202K121-25-01-0 202K132-25-0 202K132-25-01-0 202K142-25-0 202K142-25-01-0 202K153-25-0 202K153-25-01-0 202K163-25-0 202K163-25-02-0 202K174-25-0 202K185-25-0 202K232-25-0 202A111-25-0 202A111-25-G06-0 202A111-25-G07-0 202A121-25-0 202A132-25-0 202A142-25-0 202A153-25-0 202A163-25-0 202A174-25-0 202D921-25-0 202D932-25-0 202D953-25-0 222K121-25-0 222K132-25-0 222K142-25-0 222K152-25-0 222K163-25-0 222K174-25-0 222A111-25-0 222A111-25-G06-0 222A111-25-G07-0 222A132-25-0 222A152-25-0 222A163-25-0 222D921-25-0 222D932-25-0 222D953-25-0 301A011-25-0 301A022-25-0 301A028-25-0 301A034-25-0 322A112-25-0 322A123-25-0 322A134-25-0 342A012-25-0 342A024-25-0 342A034-25-0 342A112-25-0 342A124-25-0 382A012-25-0 382A023-25-0 382A034-25-0 382A046-25-0 462A011-25-0 462A023-25-0 1108-4-G 203W301-25-0 203W301-25-G02-0 204W221-25-0 204W221-25-G03-0 204W511-25-0 214A521-25-0 223W301-25-0 223W601-25-0 224W201-25-0 224W221-25-0 224W221-25-G03-0 224W511-25-0 234A011-25-0'.split(' '));
+const TB_MILSPEC = new Set('202K142-25-0 202K153-25-0 202K174-25-0 204W221-25-0 214A521-25-0 222A111-25-0 222D921-25-0 222D932-25-0 222D953-25-0 222K121-25-0 222K132-25-0 222K142-25-0 222K152-25-0 222K163-25-0 222K174-25-0 224W221-25-0 322A024-25-0 462A011-25-0'.split(' '));
+const tbVendors = pn => (TB_PROWIRE.has(pn) ? ['ProWire'] : []).concat(TB_MILSPEC.has(pn) ? ['MilSpec'] : []);
 function tbFavLoad() { try { const j = JSON.parse(localStorage.getItem(TB_FAV_KEY) || 'null'); if (Array.isArray(j)) TB_FAV = j.map(String); } catch (e) { /* storage may be blocked */ } }
 function tbFavStore() { try { localStorage.setItem(TB_FAV_KEY, JSON.stringify(TB_FAV)); } catch (e) { /* storage may be blocked */ } }
 const tbFavs = () => TB_FAV.slice();
@@ -2890,8 +2946,8 @@ function tbFavReset() { TB_FAV = TB_FAV_DEFAULT.slice(); tbFavStore(); }
 tbFavLoad();
 function tbBootParts() {
   return Object.keys(_BT).map(pn => {
-    const d = _BT[pn], nodims = !!d.nodims || !d.jr, mx = d.maxc || Math.round(d.js * 0.52 * 10) / 10;
-    return { pn, shape: d.dir === 'R' ? 'R' : 'S', fam: tbFamily(pn), legs: [nodims ? [null, null] : [d.jr, mx], nodims || !d.hr ? [null, null] : [d.hr, d.hs]], nodims, est: !nodims && !d.maxc, verify: d.verify ? 1 : 0, src: (d.guide ? 'TE Raychem Molded Parts Visual Reference Guide, pp. 23-26' : 'Raychem / TE boot dimensions') + (d.maxc || nodims ? '' : ' (largest cable estimated)'), verify: 0, boot: true };
+    const d = _BT[pn], nodims = !!d.nodims || !d.jr, mx = d.maxc || Math.round((d.js || 0) * 0.52 * 10) / 10;
+    return { pn, shape: d.dir === 'R' ? 'R' : 'S', fam: tbFamily(pn), legs: [nodims ? [null, null] : [d.jr, mx], nodims || !d.hr ? [null, null] : [d.hr, d.hs]], nodims, est: !nodims && !d.maxc, src: d.note || ((d.guide ? 'TE Raychem Molded Parts Visual Reference Guide, pp. 23-26' : 'Raychem / TE boot dimensions') + (d.maxc || nodims ? '' : ' (largest cable estimated)')), chk: d.chk ? 1 : 0, boot: true };
   });
 }
 /* A user part with the same number replaces the built-in one. */
@@ -10028,9 +10084,10 @@ function bootPartOpts(n) {
   if (csh === 'none') return `<option value="">No boot</option>`;
   const c = tbCandidates(doc, R, n, csh), has = c.assign.some(l => l.od > 0);
   const opt = x => `<option value="${esc(x.part.pn)}" ${cur === x.part.pn ? 'selected' : ''}>${esc(x.part.pn)}${has || x.status === 'nodims' ? ' (' + tbStat[x.status] + ')' : ''}</option>`;
-  const fav = c.list.filter(x => x.part.fav), rest = c.list.filter(x => !x.part.fav);
+  const byPn = (a, b) => tbCmp(a.part.pn, b.part.pn), list = c.list.slice().sort(byPn);
+  const fav = list.filter(x => x.part.fav), rest = list.filter(x => !x.part.fav);
   /* the families you use most come first, in their own group */
-  return `<option value="">${esc(bootAutoLabel(n))}</option>` + (fav.length && rest.length ? `<optgroup label="Most used (${esc(tbFavs().join(', '))})">${fav.map(opt).join('')}</optgroup><optgroup label="Other boots">${rest.map(opt).join('')}</optgroup>` : c.list.map(opt).join(''));
+  return `<option value="">${esc(bootAutoLabel(n))}</option>` + (fav.length && rest.length ? `<optgroup label="Most used (${esc(tbFavs().join(', '))})">${fav.map(opt).join('')}</optgroup><optgroup label="Other boots">${rest.map(opt).join('')}</optgroup>` : list.map(opt).join(''));
 }
 /* a sentence on how the boot fits the branches here */
 function bootInfo(n) {
@@ -10073,11 +10130,12 @@ function bootPickDraw() {
   const chips = [['S', 'Straight'], ['R', '90°'], ['T', 'Tee'], ['Y', 'Y']].map(([k, l]) => `<button class="btn sm${sh === k ? ' primary' : ''}" data-act="bpshape" data-k="${k}">${l}</button>`).join(' ');
   const legTxt = p => p.nodims ? 'no dimensions' : p.legs.map(r => r[0] + '–' + r[1]).join(' / ') + ' mm';
   const row = x => `<button class="bpkrow${cur === sh && curPn === x.part.pn ? ' cur' : ''}" data-act="bppick" data-pn="${esc(x.part.pn)}"><span class="bpkpn">${x.part.fav ? '★ ' : ''}${esc(x.part.pn)}</span><span class="bpksz">${esc(legTxt(x.part))}</span><span class="bpkst s-${x.status}">${has || x.status === 'nodims' ? esc(tbStat[x.status]) : ''}</span></button>`;
-  const fav = c.list.filter(x => x.part.fav), rest = c.list.filter(x => !x.part.fav);
+  const byPn = (a, b) => tbCmp(a.part.pn, b.part.pn), list = c.list.slice().sort(byPn);
+  const fav = list.filter(x => x.part.fav), rest = list.filter(x => !x.part.fav);
   const auto = `<button class="bpkrow${isAutoNow ? ' cur' : ''}" data-act="bppick" data-pn=""><span class="bpkpn">Automatic</span><span class="bpksz">${esc(bootAutoLabel(Object.assign({}, n, n.kind === 'connector' ? { boot: sh, bootPn: undefined } : { mboot: sh, mbootPn: undefined })))}</span><span class="bpkst"></span></button>`;
   box.innerHTML = `<p class="hint">${n.kind === 'branch' ? 'A boot on a junction closes the branches that meet there.' : 'A boot on a connector covers its back.'} ${has ? 'Branches here (' + uDim() + '): ' + c.assign.filter(l => l.od > 0).map(l => dimNum(l.od) + (l.n > 1 ? ' for ' + l.n : '')).join(', ') + '.' : 'No branch ends here yet, so sizes cannot be checked.'} Click a boot to add it.</p>
   <p>${chips}</p>
-  <div class="bpklist">${auto}${fav.length && rest.length ? `<div class="bpkgrp">Most used (${esc(tbFavs().join(', '))})</div>${fav.map(row).join('')}<div class="bpkgrp">Other ${esc(TB_NAME[sh] || '')} boots</div>${rest.map(row).join('')}` : c.list.map(row).join('')}</div>
+  <div class="bpklist">${auto}${fav.length && rest.length ? `<div class="bpkgrp">Most used (${esc(tbFavs().join(', '))})</div>${fav.map(row).join('')}<div class="bpkgrp">Other ${esc(TB_NAME[sh] || '')} boots</div>${rest.map(row).join('')}` : list.map(row).join('')}</div>
   ${cur !== 'none' ? `<p><button class="btn sm danger" data-act="bppick" data-pn="__none">Remove this boot</button></p>` : ''}`;
 }
 function bootPickApply(pn) {
@@ -10138,10 +10196,15 @@ function bootDraw() {
     const ports = sh !== 'none' && (n.kind === 'branch' || bxExtended(n)) ? `<tr class="bprow"><td colspan="5">${bootPortsHtml(n)}</td></tr>` : '';
     return `<tr><td>${esc(lab(n))}${n.kind === 'branch' ? ' <span class="hint">merge</span>' : ''}</td><td><select data-bt="${id}|shape">${BOOT_SHAPE_OPTS.map(([v, l]) => `<option value="${v}" ${sh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td><select data-bt="${id}|pn">${bootPartOpts(n)}</select></td><td>${esc(bootFitShort(n))}</td><td>${sh !== 'none' && !(n.kind === 'connector' && sh === 'S') ? `<select data-bt="${id}|rot">${rotOpts(bxRot(n))}</select>` : ''}</td></tr>${ports}`;
   }).join('') || `<tr><td colspan="5" class="hint">No ${f === 'all' ? 'boots' : 'boots of this shape'} on this harness yet. Set a connector's or a merge's boot shape to add one.</td></tr>`;
-  const shown = tbParts().filter(p => f === 'all' || p.shape === f).sort((x, y) => (x.fav ? 0 : 1) - (y.fav ? 0 : 1) || x.fam.localeCompare(y.fam) || (x.legs[0][1] || 0) - (y.legs[0][1] || 0));
-  const fams = [...new Set(tbParts().filter(p => f === 'all' || p.shape === f).map(p => p.fam).filter(Boolean))].sort((x, y) => (tbFavs().includes(x) ? 0 : 1) - (tbFavs().includes(y) ? 0 : 1) || x.localeCompare(y));
+  const shown = tbParts().filter(p => f === 'all' || p.shape === f).sort((x, y) => tbCmp(x.pn, y.pn));
+  const fams = [...new Set(tbParts().filter(p => f === 'all' || p.shape === f).map(p => p.fam).filter(Boolean))].sort(tbCmp);
   const famChips = `<div class="tbar" style="padding:0 0 8px"><b>Most used:</b> ${fams.map(k => `<button class="btn sm ${tbFavs().includes(k) ? 'primary' : ''}" data-act="bootfav" data-k="${k}" aria-pressed="${tbFavs().includes(k)}" title="Click to ${tbFavs().includes(k) ? 'stop preferring' : 'prefer'} the ${k} family">${tbFavs().includes(k) ? '★ ' : ''}${k}</button>`).join(' ')} <button class="btn sm" data-act="bootfavreset" title="Back to 202A, 202K and 222K">Reset</button></div>`;
-  const cat = shown.map(p => `<tr><td>${p.fav ? '★ ' : ''}${esc(p.pn)}${p.verify ? ' <span class="hint">(verify suffix)</span>' : ''}</td><td>${TB_NAME[p.shape]}</td><td>${p.nodims ? 'no published dimensions' : p.legs.map(r => r[0] + ' to ' + r[1]).join(' / ') + ' mm'}</td><td>${p.shape === 'T' ? 'run / run / side' : p.shape === 'Y' ? 'main / leg 1 / leg 2' : 'cable port'}${p.est ? ' · largest estimated' : ''}${p.user ? ' · yours' : ''}</td></tr>`);
+  let lastFam = null;
+  const cat = []; shown.forEach(p => {
+    const fk = p.fam || 'Other'; if (fk !== lastFam) { lastFam = fk; cat.push(`<tr class="bprow"><td colspan="5"><b>${esc(fk)}</b> <span class="hint">${esc(TB_FAMNAME[fk] || '')}</span></td></tr>`); }
+    const vend = tbVendors(p.pn), notes = (p.shape === 'T' ? 'run / run / side' : p.shape === 'Y' ? 'main / leg 1 / leg 2' : 'cable port') + (p.est ? ' · largest estimated' : '') + (p.chk ? ' · check against the drawing' : '') + (p.user ? ' · yours' : '');
+    cat.push(`<tr><td title="${esc(p.src || '')}">${p.fav ? '★ ' : ''}${esc(p.pn)}${p.verify ? ' <span class="hint">(verify suffix)</span>' : ''}</td><td>${TB_NAME[p.shape]}</td><td>${p.nodims ? 'no published dimensions' : p.legs.map(r => r[0] + ' to ' + r[1]).join(' / ') + ' mm'}</td><td>${esc(notes)}</td><td>${vend.map(v => '<span class="hint">' + v + '</span>').join(' · ')}</td></tr>`);
+  });
   const autoOn = doc.settings.autoBoots !== false, nAuto = doc.nodes.filter(n => n.kind === 'connector' && !tmIs(n) && n.boot !== 'none' && bootsFor(doc, R).used.some(u => u.node.id === n.id)).length;
   const modeBox = autoOn
     ? `<div class="warnbox">Connectors in this harness get an <b>automatic boot</b> chosen from their shell (${nAuto} right now), whether or not you added one. <button class="btn sm" data-act="bootauto" data-on="0">Only boots I add</button></div>`
@@ -10150,7 +10213,8 @@ function bootDraw() {
   <p class="hint">Boots marked ★ are in the families you use most (202A, 202K and 222K to start with). They come first in every Part list and the automatic choice takes the smallest one that fits before looking at any other. Click a family above to add it to or remove it from that list. Any connector or merge can take any boot: Straight, 90°, Tee or Y, and any part in the list. Parts that do not fit are marked, not hidden. By default a connector's boot follows its shell and a merge's boot is the smallest part whose legs all take the branches there. A Tee takes the two most nearly opposite branches as its run. Orientation is the way the cable, or the boot's leg(s), point on the sheet; it is kept for the 3D view.</p>
   <table class="t"><thead><tr><th>Where</th><th>Shape</th><th>Part</th><th>Fit</th><th>Orientation</th></tr></thead><tbody>${body}</tbody></table>
   <h4 style="margin:14px 0 4px">Boot sizes${f === 'all' ? '' : ' (' + BOOT_SHAPES.find(x => x[0] === f)[1] + ')'}</h4>
-  <table class="t"><thead><tr><th>Part</th><th>Shape</th><th>Cable range</th><th>Notes</th></tr></thead><tbody>${cat.join('') || '<tr><td colspan="4" class="hint">None.</td></tr>'}</tbody></table>`;
+  <p class="hint">In part number order: series number, then letter, then size code. Hover a part number for where its dimensions came from. "Sold by" marks parts on ProWire (all its heat-shrink boot pages were read) and MilSpecWiring (only the parts seen in its search results are marked, so a blank there does not mean it is not sold).</p>
+  <table class="t"><thead><tr><th>Part</th><th>Shape</th><th>Cable range</th><th>Notes</th><th>Sold by</th></tr></thead><tbody>${cat.join('') || '<tr><td colspan="5" class="hint">None.</td></tr>'}</tbody></table>`;
 }
 function btEdit(t) {
   const [id, k] = t.dataset.bt.split('|'), n = nodeById(doc, id); if (!n) return;
@@ -10167,7 +10231,7 @@ function tbSizesDraw() {
   box.innerHTML = `<p class="hint">Add a Tee or Y boot from its data sheet. For each leg enter the smallest cable it grips (recovered inside diameter) and the largest it takes (as-supplied inside diameter), in mm. A Tee has a run (the body and leg 1 are the same size) and a side leg; a Y has a main leg and two branch legs (leg 2 left empty copies leg 1). Saved in this browser. A part you enter with the same number as a built-in one replaces it.</p>
   <table class="t"><thead><tr><th>Part number</th><th>Shape</th><th colspan="2">Main / run (min, max)</th><th colspan="2">Leg 1 / side (min, max)</th><th colspan="2">Leg 2 (min, max)</th><th></th></tr></thead><tbody>${rows.map((r, i) => `<tr><td><input class="in mono" data-tbs="${i}|pn" value="${esc(r.pn)}" aria-label="Part number"></td><td><select data-tbs="${i}|shape"><option value="T" ${r.shape === 'T' ? 'selected' : ''}>Tee</option><option value="Y" ${r.shape === 'Y' ? 'selected' : ''}>Y</option></select></td>${[0, 1, 2].map(j => [0, 1].map(k => `<td class="n"><input class="in mono" style="width:60px" data-tbs="${i}|${j}${k}" value="${r.legs[j][k] == null ? '' : r.legs[j][k]}" aria-label="Leg ${j + 1} ${k ? 'largest' : 'smallest'} mm" ${j === 2 && r.shape === 'T' ? 'disabled' : ''}></td>`).join('')).join('')}<td><button class="btn sm danger" data-act="tbdel" data-i="${i}" aria-label="Delete part">×</button></td></tr>`).join('') || '<tr><td colspan="9" class="hint">None yet.</td></tr>'}</tbody></table>
   <div class="actions"><button class="btn sm" data-act="tbadd">Add a part</button></div>
-  <h4 style="margin:14px 0 4px">Built in</h4><table class="t"><thead><tr><th>Part</th><th>Shape</th><th>Cable ranges (mm)</th><th>Source</th></tr></thead><tbody>${TB_SEED.map(p => `<tr><td>${esc(p.pn)}</td><td>${p.shape === 'T' ? 'Tee' : 'Y'}</td><td>${p.legs.map(r => r[0] + ' to ' + r[1]).join(' / ')}</td><td class="hint">${esc(p.src)}</td></tr>`).join('')}</tbody></table>`;
+  <h4 style="margin:14px 0 4px">Built in</h4><table class="t"><thead><tr><th>Part</th><th>Shape</th><th>Cable ranges (mm)</th><th>Source</th></tr></thead><tbody>${TB_SEED.slice().sort((a, b) => tbCmp(a.pn, b.pn)).map(p => `<tr><td>${esc(p.pn)}</td><td>${p.shape === 'T' ? 'Tee' : 'Y'}</td><td>${p.nodims ? 'no published dimensions' : p.legs.map(r => r[0] + ' to ' + r[1]).join(' / ')}</td><td class="hint">${esc(p.src)}</td></tr>`).join('')}</tbody></table>`;
 }
 function tbSave() { tbSetUser(S.tbDraft.map(r => ({ pn: r.pn, shape: r.shape, legs: r.shape === 'T' ? [r.legs[0], r.legs[1], r.legs[1]] : [r.legs[0], r.legs[1], r.legs[2][0] === '' && r.legs[2][1] === '' ? r.legs[1] : r.legs[2]] }))); tbStore(); recompute(); renderLeft(); if (S.sheet === 'bom') $('#tbl').innerHTML = tableHtml(); }
 function tbsEdit(t) { const [i, k] = t.dataset.tbs.split('|'), r = (S.tbDraft || [])[Number(i)]; if (!r) return; if (k === 'pn') r.pn = t.value; else if (k === 'shape') r.shape = t.value; else { const v = t.value.trim(); r.legs[Number(k[0])][Number(k[1])] = v === '' ? '' : Number(v); if (v !== '' && !(Number(v) > 0)) { r.legs[Number(k[0])][Number(k[1])] = ''; toast('Enter a number of mm.', true); } } tbSave(); if (k === 'shape') tbSizesDraw(); }
@@ -12049,8 +12113,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 123;
-const APP_NOTES = ["Updates: the download now retries by itself, and an Update now button appears if it ever stalls","Branch callout stays clear of the branch and its handles","Pin functions hidden on the sheet's connection tables by default (View, Pin functions turns them on)","Add to sheet: the parts list keeps a readable height"];
+const APP_BUILD = 124;
+const APP_NOTES = ["Heat-shrink boots recompiled from ProWire and MilSpecWiring: about 20 new parts (202D9xx, 222D9xx, 222A1xx, 202K short-body, 204W511, 301A028, 322A, 342A side breakouts, 462A) with dimensions from the TE catalog","Boots listed by series number, then letter, then size code, with a family heading and a Sold by column","Part pickers list boots in the same order"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13866,6 +13930,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
+window.__hb.boots = { parts: () => tbParts(), cmp: (a, b) => tbCmp(a, b), key: pn => tbKey(pn), dlg: () => bootDlg(), sizes: () => tbSizesDlg(), cands: (shape) => { const c = tbCandidates(doc, R, doc.nodes[0] || { id: 'x' }, shape); return c.list.length; } };
 window.__hb.pj = { addBundle: (a, b) => addBundle(a, b), selBundleTest: id => { S.sel = { type: 'bundle', id }; render(); const b = doc.bundles.find(x => x.id === id), g = $('.bcall'); if (!g) return null; const t = g.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/), r = g.querySelector('.bg'); return { x: +t[1], y: +t[2], w: +r.getAttribute('width'), h: +r.getAttribute('height'), pts: bundlePts(b).map(q => ({ x: q.x, y: q.y })), lp: lblPt(b) }; }, cardPos: n => ({ r: layRect(n), y: tblY(n), side: tblSide(n) }), layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>
 

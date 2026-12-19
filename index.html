@@ -3399,6 +3399,13 @@ function layoutFor(part, hw, names, store, nodeKey) {
   const kind = layKind(part, hw, nodeKey); let key = layKey(part, hw, nodeKey); if (/^F\|/.test(key) && store && store[layKeyPart(part, hw, nodeKey)]) key = layKeyPart(part, hw, nodeKey);
   const mine = store && store[key], sv = mine || LAYOUTS_SEED[key];
   const rt = !mine && /^I\|/.test(key) ? ((msInsert((part && part.p) || nodeKey) || {}).rot || '') : '', deg = rt ? ((LAYOUT_ROT[key.split('|')[1]] || {})[rt] || 0) * (key.endsWith('|S') ? -1 : 1) : 0, ca = Math.cos(deg * Math.PI / 180), sa = Math.sin(deg * Math.PI / 180);
+  if (!mine && sv && sv.n && sv.pins && sv.pins.length === sv.n.length && names.length > sv.pins.length && sv.n.every(x => names.includes(x))) {
+    /* The connector has pins the insert does not (a wire on a letter that is not a cavity): keep the real drawing and park those pins just below the face, so the cavities stay where the vendor drew them. */
+    const ex = names.filter(x => !sv.n.includes(x)), L0 = layoutFor(part, hw, names.filter(x => sv.n.includes(x)), store, nodeKey), bx = layBox(L0), yy = bx.h / 2 + 18, at = {};
+    ex.forEach((x, i) => { at[x] = { name: x, x: Math.round((i - (ex.length - 1) / 2) * 22 * 10) / 10, y: yy, sz: 20 }; });
+    const by = {}; L0.pins.forEach(p => { by[p.name] = p; });
+    return Object.assign({}, L0, { pins: names.map(x => by[x] || at[x]), stray: ex });
+  }
   if (sv && sv.pins && sv.pins.length === names.length) {
     /* Seeded layouts carry the drawing's pin names; match by name when the connector uses them, otherwise by position in the list. */
     let idx = names.map((_, i) => i);
@@ -12025,8 +12032,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 117;
-const APP_NOTES = ["Bump pins: a pin that is not on the Mil-Spec insert (like l) now sits in its place in the pin order, not at the end, so bumping outward works","Older files with that pin at the end are fixed when opened"];
+const APP_BUILD = 118;
+const APP_NOTES = ["Connector drawing: a pin that is not on the Mil-Spec insert (like l) no longer throws the drawing off. The real insert layout stays, HH in the center, and the extra pin is drawn below","Bump pins: says toward the center or toward the outside, and marks pins that are not on the insert"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13154,10 +13161,13 @@ function bumpDialog(nid, pin) {
 function bumpDraw() {
   const b = S.bump; if (!b) return; const n = nodeById(doc, b.nid), pins = pinList(n), pl = bumpPlan(b.nid, b.pin, b.dir, b.stop), box = $('#bumpbody'); if (!box) return;
   const nx = pins[pins.indexOf(b.pin) + (b.dir === 'before' ? -1 : 1)];
+  const insN = msPinNames(n.pn || n.cat || ''), insSet = insN ? new Set(insN) : null, LY = (() => { try { return layoutOf(n); } catch (e) { return null; } })(), rad = {};
+  if (LY && LY.pins) LY.pins.forEach(p => { rad[p.name] = Math.hypot(p.x, p.y); });
+  const way = (a, c) => { if (rad[a] === undefined || rad[c] === undefined || !LY || LY.stray && (LY.stray.includes(a) || LY.stray.includes(c))) return ''; const d = rad[c] - rad[a]; return Math.abs(d) < 6 ? ', same ring' : d < 0 ? ', toward the center' : ', toward the outside'; };
   box.innerHTML = `<p class="hint">Use this when a connection was missed. Choose the pin where the missing wire belongs; the wires from that pin on are moved one position along the connector's pin list to open it up. Only the ends on this connector change.</p>
-    <div class="layrow"><label class="fld"><span>Open up pin</span><select id="bumppin">${pins.map(p => { const rs = pinRefs(b.nid, p); return `<option value="${esc(p)}" ${p === b.pin ? 'selected' : ''}>${esc(p)}${rs.length ? ' · ' + esc(rs.join(', ')) : ' · free'}</option>`; }).join('')}</select></label></div>
-    <label class="chk"><input type="radio" name="bumpdir" value="after" ${b.dir === 'after' ? 'checked' : ''}> Bump this pin and all pins after it to the next position (${esc(b.pin)} goes to ${esc(pins[pins.indexOf(b.pin) + 1] || 'nothing')})</label>
-    <label class="chk"><input type="radio" name="bumpdir" value="before" ${b.dir === 'before' ? 'checked' : ''}> Bump this pin and all pins before it to the previous position (${esc(b.pin)} goes to ${esc(pins[pins.indexOf(b.pin) - 1] || 'nothing')})</label>
+    <div class="layrow"><label class="fld"><span>Open up pin</span><select id="bumppin">${pins.map(p => { const rs = pinRefs(b.nid, p); return `<option value="${esc(p)}" ${p === b.pin ? 'selected' : ''}>${esc(p)}${rs.length ? ' · ' + esc(rs.join(', ')) : ' · free'}${insSet && !insSet.has(p) ? ' · not on this insert' : ''}</option>`; }).join('')}</select></label></div>
+    <label class="chk"><input type="radio" name="bumpdir" value="after" ${b.dir === 'after' ? 'checked' : ''}> Bump this pin and all pins after it to the next position (${esc(b.pin)} goes to ${esc(pins[pins.indexOf(b.pin) + 1] || 'nothing')}${way(b.pin, pins[pins.indexOf(b.pin) + 1])})</label>
+    <label class="chk"><input type="radio" name="bumpdir" value="before" ${b.dir === 'before' ? 'checked' : ''}> Bump this pin and all pins before it to the previous position (${esc(b.pin)} goes to ${esc(pins[pins.indexOf(b.pin) - 1] || 'nothing')}${way(b.pin, pins[pins.indexOf(b.pin) - 1])})</label>
     <label class="chk"><input type="checkbox" id="bumpstop" ${b.stop ? 'checked' : ''}> Stop at the first empty pin (wires beyond it stay where they are)</label>
     ${pl.error ? `<p class="hint err"><b>${esc(pl.error)}</b></p>` : pl.note ? `<p class="hint">${esc(pl.note)}</p>` : `<p class="hint"><b>${pl.moves.length} wire end${pl.moves.length === 1 ? '' : 's'} will move. Pin ${esc(b.pin)} will be free${nx ? '' : ''}.</b></p><div class="bumpl">${pl.moves.map(m => `<div><span class="mono">${esc(m.w.ref)}</span> ${m.side === 'from' ? 'from' : 'to'} end: pin ${esc(m.from)} → ${esc(m.to)} <span class="hint">(other end ${esc(endLabel(m.side === 'from' ? m.w.toN : m.w.fromN, m.side === 'from' ? m.w.toP : m.w.fromP))})</span></div>`).join('')}</div>`}`;
   $('#bumppin').addEventListener('change', e => { b.pin = e.target.value; bumpDraw(); });
@@ -13800,7 +13810,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
-window.__hb.pj = { msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
+window.__hb.pj = { layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>
 
 </body></html>

@@ -1,19 +1,19 @@
 {
- "build": 117,
- "released": "2026-12-18",
+ "build": 118,
+ "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Bump pins: a pin that is not on the Mil-Spec insert (like l) now sits in its place in the pin order, not at the end, so bumping outward works",
-  "Older files with that pin at the end are fixed when opened"
+  "Connector drawing: a pin that is not on the Mil-Spec insert (like l) no longer throws the drawing off. The real insert layout stays, HH in the center, and the extra pin is drawn below",
+  "Bump pins: says toward the center or toward the outside, and marks pins that are not on the insert"
  ],
  "history": [
   {
-   "build": 117,
-   "date": "2026-12-18",
+   "build": 118,
+   "date": "2026-12-19",
    "notes": [
-    "Bump pins: a pin that is not on the Mil-Spec insert (like l) now sits in its place in the pin order, not at the end, so bumping outward works",
-    "Older files with that pin at the end are fixed when opened"
+    "Connector drawing: a pin that is not on the Mil-Spec insert (like l) no longer throws the drawing off. The real insert layout stays, HH in the center, and the extra pin is drawn below",
+    "Bump pins: says toward the center or toward the outside, and marks pins that are not on the insert"
    ],
    "required": false
   }

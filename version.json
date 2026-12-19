@@ -1,14 +1,22 @@
 {
- "build": 125,
+ "build": 126,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Clean Top View redrawn like a drawing sheet: side-view connectors, boots shown, swoop bends, dimensions beside the runs",
-  "Rule checker only re-flags the item you changed, your approvals stay",
-  "Labels tab: Enter jumps to the next label"
+  "Clean Top View: zoom buttons, Ctrl+wheel and drag to pan",
+  "Names, dimensions and boot numbers no longer sit under connector pictures; runs avoid other connectors"
  ],
  "history": [
+  {
+   "build": 126,
+   "date": "2026-12-19",
+   "notes": [
+    "Clean Top View: zoom buttons, Ctrl+wheel and drag to pan",
+    "Names, dimensions and boot numbers no longer sit under connector pictures; runs avoid other connectors"
+   ],
+   "required": false
+  },
   {
    "build": 125,
    "date": "2026-12-19",

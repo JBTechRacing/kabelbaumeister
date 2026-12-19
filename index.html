@@ -12049,8 +12049,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 122;
-const APP_NOTES = ["Branch callout moves clear of the branch, its handles and its length label so it never covers your grab point","Pin functions hidden on the sheet's connection tables by default, new Pin functions button in View","Add to sheet: the parts list keeps a readable height"];
+const APP_BUILD = 123;
+const APP_NOTES = ["Updates: the download now retries by itself, and an Update now button appears if it ever stalls","Branch callout stays clear of the branch and its handles","Pin functions hidden on the sheet's connection tables by default (View, Pin functions turns them on)","Add to sheet: the parts list keeps a readable height"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -12077,6 +12077,29 @@ function updShown(v) { return v && (v.required || (updGet(UPD_SKIP) !== String(v
 function updWaitWaiting(ms) {
   return new Promise(res => { const t0 = Date.now(), tick = () => { if (!UPD.reg || UPD.reg.waiting || Date.now() - t0 > ms) return res(); setTimeout(tick, 400); }; tick(); });
 }
+/* After a newer build is announced, keep looking for the downloaded copy: watch the worker that is installing, and start the download again if it failed. */
+function updWatch() {
+  if (UPD.watching || !UPD.reg || !updHosted()) return; UPD.watching = true; UPD.since = UPD.since || Date.now();
+  let tries = 0;
+  const tick = async () => {
+    const need = UPD.info && UPD.info.build > APP_BUILD;
+    if (!need || UPD.waiting || tries > 60) { UPD.watching = false; return; }
+    tries++;
+    const reg = UPD.reg;
+    if (reg.waiting) { UPD.waiting = reg.waiting; UPD.since = 0; updRender(); UPD.watching = false; return; }
+    const w = reg.installing; if (w && !w.__kbm) { w.__kbm = 1; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { UPD.waiting = w; UPD.since = 0; updRender(); } }); }
+    if (!w) { try { await reg.update(); } catch (e) { /* offline */ } }
+    updRender(); setTimeout(tick, 5000);
+  };
+  setTimeout(tick, 3000);
+}
+/* The one-click way out when a download will not finish: forget the old copy and load the new one. Saved harnesses are not touched. */
+async function updForce() {
+  try { if (typeof kbmFlush === 'function') await kbmFlush(); } catch (e) { /* saved on every change anyway */ }
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { /* none */ }
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch (e) { /* none */ }
+  location.replace(new URL('./', location.href).href + '?fresh=' + Date.now());
+}
 async function updCheck(manual) {
   if (UPD.busy) return; if (!updBase()) { UPD.none = true; UPD.last = Date.now(); updBoxRender(); if (manual) toast('This copy is not connected to an update server, so there is nothing to check.'); return; } UPD.busy = true; UPD.err = ''; updBoxRender();
   try {
@@ -12084,7 +12107,8 @@ async function updCheck(manual) {
     if (updHosted() && UPD.reg) {
       try { await UPD.reg.update(); } catch (e) { /* offline: keep what we have */ }
       if (UPD.info.build > APP_BUILD && !UPD.reg.waiting) await updWaitWaiting(30000);
-      UPD.waiting = UPD.reg.waiting || null;
+      UPD.waiting = UPD.reg.waiting || UPD.waiting || null;
+      if (UPD.info.build > APP_BUILD && !UPD.waiting) updWatch();
     }
   } catch (e) { UPD.err = (e && e.name === 'AbortError') ? 'The update server did not answer.' : (e && e.message) || String(e); if (!navigator.onLine) UPD.err = 'You are offline.'; }
   UPD.last = Date.now(); UPD.busy = false; updRender();
@@ -12112,7 +12136,7 @@ function updRender() {
   if (!updShown(v)) { bar.hidden = true; bar.innerHTML = ''; }
   else {
     bar.hidden = false; bar.className = v.required ? 'req' : '';
-    bar.innerHTML = `<span><b>${v.required ? 'Required update' : 'Update available'}:</b> KabelbauMeister build ${v.build}${v.ready ? '' : ' (downloading…)'}</span><button class="btn sm" data-act="updnotes">What is new</button><button class="btn sm primary" data-act="updinstall" ${v.ready ? '' : 'disabled'}>${v.external ? 'Open the new version' : 'Install and restart'}</button>${v.required ? '' : '<button class="btn sm" data-act="updlater" title="Ask again tomorrow">Later</button><button class="btn sm" data-act="updskip" title="Do not ask about this build again">Skip this version</button>'}`;
+    bar.innerHTML = `<span><b>${v.required ? 'Required update' : 'Update available'}:</b> KabelbauMeister build ${v.build}${v.ready ? '' : ' (downloading…)'}</span><button class="btn sm" data-act="updnotes">What is new</button>${!v.ready && !v.external && UPD.since && Date.now() - UPD.since > 45000 ? '<button class="btn sm primary" data-act="updforce" title="Loads the new build now. Your harnesses are kept.">Update now</button>' : ''}<button class="btn sm primary" data-act="updinstall" ${v.ready ? '' : 'disabled'}>${v.external ? 'Open the new version' : 'Install and restart'}</button>${v.required ? '' : '<button class="btn sm" data-act="updlater" title="Ask again tomorrow">Later</button><button class="btn sm" data-act="updskip" title="Do not ask about this build again">Skip this version</button>'}`;
   }
   updBoxRender();
 }
@@ -12121,13 +12145,14 @@ function updBoxHtml() {
   const skipped = v && updGet(UPD_SKIP) === String(v.build);
   const line = UPD.none ? 'This copy is not connected to an update server yet.' : UPD.busy ? 'Checking…' : UPD.err ? `Could not check: ${esc(UPD.err)}` : v ? `<b>Build ${v.build} is available</b>${v.required ? ' (required)' : skipped ? ' (you skipped it)' : ''}${v.ready ? '' : ', downloading…'}.` : UPD.last ? 'You have the newest build.' : 'Not checked yet this session.';
   return `<p style="margin:0 0 6px"><b>Build ${APP_BUILD}</b> · ${esc(updMode())}${when ? ' · checked ' + when : ''}</p><p class="hint" style="margin:0 0 6px">${line}</p>
-  <div class="actions"><button class="btn sm" data-act="updcheck" ${UPD.busy ? 'disabled' : ''}>Check for updates</button>${v && v.ready ? `<button class="btn sm primary" data-act="updinstall">${v.external ? 'Open the new version' : 'Install and restart'}</button>` : ''}<button class="btn sm" data-act="updnotes">${v ? 'What is new' : 'What is in this build'}</button>${UPD.deferred ? '<button class="btn sm" data-act="appinstall">Install as an app</button>' : ''}</div>
+  <div class="actions"><button class="btn sm" data-act="updcheck" ${UPD.busy ? 'disabled' : ''}>Check for updates</button>${v && v.ready ? `<button class="btn sm primary" data-act="updinstall">${v.external ? 'Open the new version' : 'Install and restart'}</button>` : ''}${v && !v.ready && !v.external ? '<button class="btn sm primary" data-act="updforce" title="Loads the new build now. Your harnesses are kept.">Update now</button>' : ''}<button class="btn sm" data-act="updnotes">${v ? 'What is new' : 'What is in this build'}</button>${UPD.deferred ? '<button class="btn sm" data-act="appinstall">Install as an app</button>' : ''}</div>
   <p class="hint" style="margin:6px 0 0">Updates are never installed without your say-so. The app checks about every 30 minutes while it is open, downloads the new build quietly, then asks. ${updHosted() ? '' : 'This copy is a file on your computer: it can tell you a new build exists but cannot replace itself. Install the web version to get one-click updates.'} ${updStandalone() || UPD.deferred || !updHosted() ? '' : 'To install it as an app: use the install icon at the right end of Chrome\'s address bar, or Chrome menu, Save and share, Install page as app.'}</p>`;
 }
 function updBoxRender() { const b = document.getElementById('updbox'); if (b) b.innerHTML = updBoxHtml(); }
 function updAct(a) {
   switch (a) {
     case 'updcheck': updCheck(true); return true;
+    case 'updforce': updForce(); return true;
     case 'updinstall': updApply(); return true;
     case 'updnotes': updNotesDlg(); return true;
     case 'updlater': updSet(UPD_LATER, String(Date.now() + 24 * 3600 * 1000)); updRender(); toast('OK. I will ask again tomorrow. Settings has the button any time.'); return true;

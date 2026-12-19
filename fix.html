@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KabelbauMeister: load the newest build</title>
+<style>body{font:16px system-ui,sans-serif;background:#0f1418;color:#e6edf3;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:460px;padding:24px}h1{font-size:20px}p{color:#9fb0bf;line-height:1.5}a{color:#3cc4dc}</style></head>
+<body><main><h1>Loading the newest build…</h1><p id="m">Clearing the old downloaded copy. Your harnesses and projects are not touched.</p></main>
+<script>
+(async()=>{const m=document.getElementById('m');
+ try{for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}
+ try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+ m.textContent='Done. Opening KabelbauMeister…';
+ setTimeout(()=>location.replace('./?fresh='+Date.now()),600);
+})();
+</script><noscript><p>Open <a href="./">KabelbauMeister</a>.</p></noscript></body></html>

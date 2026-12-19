@@ -1,20 +1,22 @@
 {
- "build": 122,
+ "build": 123,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Branch callout moves clear of the branch, its handles and its length label so it never covers your grab point",
-  "Pin functions hidden on the sheet's connection tables by default, new Pin functions button in View",
+  "Updates: the download now retries by itself, and an Update now button appears if it ever stalls",
+  "Branch callout stays clear of the branch and its handles",
+  "Pin functions hidden on the sheet's connection tables by default (View, Pin functions turns them on)",
   "Add to sheet: the parts list keeps a readable height"
  ],
  "history": [
   {
-   "build": 122,
+   "build": 123,
    "date": "2026-12-19",
    "notes": [
-    "Branch callout moves clear of the branch, its handles and its length label so it never covers your grab point",
-    "Pin functions hidden on the sheet's connection tables by default, new Pin functions button in View",
+    "Updates: the download now retries by itself, and an Update now button appears if it ever stalls",
+    "Branch callout stays clear of the branch and its handles",
+    "Pin functions hidden on the sheet's connection tables by default (View, Pin functions turns them on)",
     "Add to sheet: the parts list keeps a readable height"
    ],
    "required": false

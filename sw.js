@@ -1,12 +1,26 @@
-/* KabelbauMeister service worker (build 122)
+/* KabelbauMeister service worker (build 123)
    Keeps the app working offline and installs updates only when the user presses "Install and restart".
    A new copy of this file is downloaded in the background; it waits (no skipWaiting on install) until the page asks. */
-const BUILD = 122;
+const BUILD = 123;
 const CACHE = 'kbm-shell-' + BUILD;
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
+const EXTRA = ['./manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
+/* The page is downloaded once (it is 5 MB) and kept under both its names, with a few tries if the network hiccups.
+   The icons are nice to have: a failed icon never stops an update from installing. */
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    let err = null;
+    for (let i = 0; i < 4; i++) {
+      try {
+        const r = await fetch(new Request('./index.html', { cache: 'reload' }));
+        if (!r.ok) throw new Error('index.html answered ' + r.status);
+        await c.put('./index.html', r.clone()); await c.put('./', r); err = null; break;
+      } catch (x) { err = x; await new Promise(res => setTimeout(res, 1500 * (i + 1))); }
+    }
+    if (err) throw err;
+    await Promise.all(EXTRA.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+  })());
 });
 self.addEventListener('message', e => {
   const d = e.data;

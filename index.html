@@ -1305,8 +1305,8 @@ function checksOf(doc, R) {
       const h = nodeById(doc, n.host);
       if (!h || h.kind === 'splice') out.push({ sev: 'warn', k: 'splhost:' + n.id, s: { n: [n.id, n.host] }, msg: `${lab(n)} was attached to a part that no longer exists. Drop it on a connector or a merge.` });
       else if (h.kind === 'connector' && (+n.off || 0) > 2) out.push({ sev: 'warn', k: 'spldist:' + n.id, s: { n: [n.id, n.host] }, msg: `${lab(n)} is ${roundTo(+n.off, 2)} in behind ${lab(h)}. A splice is usually within 2 in of the connector, hidden in its boot.` });
-    } else if (n.kind === 'splice' && !doc.bundles.some(b => b.a === n.id || b.b === n.id)) out.push({ sev: 'warn', k: 'splfree:' + n.id, s: { n: [n.id], b: doc.bundles.map(b => b.id) }, msg: `${lab(n)} is not placed. Drop it on a connector (hidden in its boot) or on a merge.` });
-    else if (!doc.bundles.some(b => b.a === n.id || b.b === n.id) && doc.nodes.length > 1) out.push({ sev: 'warn', k: 'noattach:' + n.id, s: { n: [n.id], b: doc.bundles.map(b => b.id) }, msg: `${lab(n)} is not attached to any branch.` });
+    } else if (n.kind === 'splice' && !doc.bundles.some(b => b.a === n.id || b.b === n.id)) out.push({ sev: 'warn', k: 'splfree:' + n.id, s: { n: [n.id], bt: doc.bundles.map(b => b.id) }, msg: `${lab(n)} is not placed. Drop it on a connector (hidden in its boot) or on a merge.` });
+    else if (!doc.bundles.some(b => b.a === n.id || b.b === n.id) && doc.nodes.length > 1) out.push({ sev: 'warn', k: 'noattach:' + n.id, s: { n: [n.id], bt: doc.bundles.map(b => b.id) }, msg: `${lab(n)} is not attached to any branch.` });
   });
   const exp = doc.wires.filter(w => w.expect != null);
   if (exp.length) {
@@ -1315,7 +1315,7 @@ function checksOf(doc, R) {
       const r = R.routes.get(w.id);
       const tl = r ? r.length + endExtra(doc, w) - 2 * (Number(doc.settings.endAllow) || 0) : 0;
       if (r && r.complete && Math.abs(tl - w.expect) < 0.01) ok++;
-      else out.push({ sev: 'info', k: 'expect:' + w.id, s: { w: [w.id], g: true }, msg: `${w.ref}: the RapidHarness sample showed ${w.expect} in, now ${r ? roundTo(tl, 2) + (r.complete ? '' : '+') : 'no route'} (you changed the design).` });
+      else out.push({ sev: 'info', k: 'expect:' + w.id, s: { m: true }, msg: `${w.ref}: the RapidHarness sample showed ${w.expect} in, now ${r ? roundTo(tl, 2) + (r.complete ? '' : '+') : 'no route'} (you changed the design).` });
     });
     out.push({ sev: ok === exp.length ? 'ok' : 'info', msg: `${ok} of ${exp.length} wire lengths still match the RapidHarness sample.` });
   }
@@ -1335,8 +1335,9 @@ function checksOf(doc, R) {
 
 /* ---------- reviewing the findings: approve or disregard one, and it comes back when what it depends on changes ----------
    An approval is kept on the drawing (settings.rcAck) with a fingerprint of everything the finding looks at: the wires, parts, branches, pins or cables it names. If any of those change, the fingerprint no longer matches and the finding is back in the list marked as changed. */
-const CK_NODE_SKIP = new Set(['x', 'y', 'lay', 'hideTable', 'photo', 'lx', 'ly']), CK_BUNDLE_SKIP = new Set(['bend', 'label']), CK_WIRE_SKIP = new Set(['rh']);
-const CK_SET_SKIP = new Set(['sheetW', 'sheetH', 'showLay', 'showXS', 'showTbl', 'showFn', 'showStrands', 'showOrg', 'showImg', 'devFrames', 'autoGrow', 'align', 'rcAck', 'price']);
+/* Fields that never change what a finding says: where a part sits, how it is drawn, labels, pin function text and which boot it wears. A finding about a part's cavities or pins must not come back because you typed a pin function or moved it. */
+const CK_NODE_SKIP = new Set(['x', 'y', 'lay', 'hideTable', 'photo', 'lx', 'ly', 'fns', 'labelText', 'label', 'alias', 'verify', 'boot', 'bootPn', 'bootRot', 'bootX', 'mboot', 'mbootPn', 'mbootRot', 'cs']), CK_BUNDLE_SKIP = new Set(['bend', 'label']), CK_WIRE_SKIP = new Set(['rh']);
+const CK_SET_SKIP = new Set(['sheetW', 'sheetH', 'showLay', 'showXS', 'showTbl', 'showFn', 'showStrands', 'showOrg', 'showImg', 'devFrames', 'autoGrow', 'align', 'rcAck', 'rcAckV', 'price']);
 function ckSj(o) { if (o == null || typeof o !== 'object') return JSON.stringify(o === undefined ? null : o); if (Array.isArray(o)) return '[' + o.map(ckSj).join(',') + ']'; return '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + ckSj(o[k])).join(',') + '}'; }
 function ckHash(t) { let h = 2166136261 >>> 0, h2 = 5381; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h ^= c; h = Math.imul(h, 16777619) >>> 0; h2 = (Math.imul(h2, 33) + c) >>> 0; } return h.toString(36) + '.' + h2.toString(36) + '.' + t.length.toString(36); }
 function ckPick(o, skip) { const r = {}; Object.keys(o).forEach(k => { if (!skip.has(k)) r[k] = o[k]; }); return r; }
@@ -1345,29 +1346,37 @@ function ckPins(d, id, detail) { const a = []; d.wires.forEach(w => { [['from', 
 function ckSubjFinder(d) {
   const byRef = new Map(d.wires.map(w => [w.ref, w.id])), nodes = d.nodes.map(n => [lab(n), n.id]).filter(x => x[0] && x[0].length > 1), cabs = (d.cables || []).map(c => [c.name, c.id]).filter(x => x[0]);
   const has = (msg, t) => { let i = msg.indexOf(t); while (i >= 0) { const a = msg[i - 1], b = msg[i + t.length]; if (!(a && /[A-Za-z0-9]/.test(a)) && !(b && /[A-Za-z0-9]/.test(b))) return true; i = msg.indexOf(t, i + 1); } return false; };
-  return msg => { const w = [], n = [], cab = [], toks = new Set(msg.match(/[A-Za-z]+\d+/g) || []); toks.forEach(t => { if (byRef.has(t)) w.push(byRef.get(t)); }); nodes.forEach(([l, id]) => { if (msg.includes(l) && has(msg, l)) n.push(id); }); cabs.forEach(([l, id]) => { if (msg.includes(l) && has(msg, l)) cab.push(id); }); return { w, n, cab, pd: n, g: true }; };
+  return msg => { const w = [], n = [], cab = [], toks = new Set(msg.match(/[A-Za-z]+\d+/g) || []); toks.forEach(t => { if (byRef.has(t)) w.push(byRef.get(t)); }); nodes.forEach(([l, id]) => { if (msg.includes(l) && has(msg, l)) n.push(id); }); cabs.forEach(([l, id]) => { if (msg.includes(l) && has(msg, l)) cab.push(id); }); return { w, n, cab, f: true }; };
 }
 function ckFp(d, Rr, c, finder) {
-  const sb = c.s || finder(String(c.msg)), parts = [];
-  (sb.w || []).forEach(id => { const w = d.wires.find(x => x.id === id); if (!w) return; const r = Rr && Rr.routes.get(id); parts.push('w', ckSj(ckPick(w, CK_WIRE_SKIP)), r ? [r.nodes.join('>'), r.bundles.join('>'), r.length, r.complete, r.passes.join(',')].join('|') : 'none'); });
+  /* c.s names what the finding depends on. A finding that only has its text (parts lists, boots, labels, backshells ...) depends on the text: every number it quotes is in it, so a change that matters gives it a new text and so a new finding, and the parts and wires it names are compared by their own data only, never by routes, settings or other wires. */
+  if (c.s && c.s.m) return ckHash('m' + String(c.msg));
+  const sb = c.s || finder(String(c.msg)), parts = [], own = !!c.s;
+  (sb.w || []).forEach(id => { const w = d.wires.find(x => x.id === id); if (!w) return; const r = own && Rr && Rr.routes.get(id); parts.push('w', ckSj(ckPick(w, CK_WIRE_SKIP)), own ? (r ? [r.nodes.join('>'), r.bundles.join('>'), r.length, r.complete, r.passes.join(',')].join('|') : 'none') : ''); });
   (sb.n || []).forEach(id => { const n = nodeById(d, id); if (n) parts.push('n', ckSj(ckPick(n, CK_NODE_SKIP))); });
   (sb.b || []).forEach(id => { const b = d.bundles.find(x => x.id === id); if (b) parts.push('b', ckSj(ckPick(b, CK_BUNDLE_SKIP))); });
+  (sb.bt || []).forEach(id => { const b = d.bundles.find(x => x.id === id); if (b) parts.push('t', b.id, b.a, b.b); });
   (sb.pn || []).forEach(id => parts.push('p', id, ckPins(d, id, false)));
   (sb.pd || []).forEach(id => parts.push('q', id, ckPins(d, id, true)));
   (sb.cab || []).forEach(id => { const co = (d.cables || []).find(x => x.id === id); if (co) parts.push('c', ckSj(co), d.wires.filter(w => w.cable && w.cable.cid === id).map(w => w.id + ':' + w.cable.k).join(',')); });
-  if (sb.g || !c.s) parts.push('g', ckSj(ckPick(d.settings || {}, CK_SET_SKIP)));
+  if (sb.g) parts.push('g', ckSj(ckPick(d.settings || {}, CK_SET_SKIP)));
+  if (!own || !parts.length) parts.push('m', String(c.msg));
   return ckHash(parts.join('\u0001'));
 }
 /* the findings of a drawing, split into the ones still open and the ones you approved or disregarded (and that still stand as you saw them) */
 function reviewSplit(d, Rr, extra) {
   d = d || doc; Rr = Rr || R;
   const raw = checksOf(d, Rr).concat(extra || []), ack = (d.settings && d.settings.rcAck) || {}, open = [], done = [], finder = ckSubjFinder(d);
+  /* One time per drawing, when the fingerprints became narrower (build 124+): what you already approved or disregarded stays so, instead of coming back once for the new fingerprint. */
+  const migrate = d.settings && d.settings.rcAckV !== 2 && Object.keys(ack).length > 0;
   raw.forEach(c => {
     if (c.sev === 'ok' || c.link || /^Import: /.test(String(c.msg))) { open.push(c); return; }
     c.key = c.k || 'm:' + c.msg; c.fp = ckFp(d, Rr, c, finder); const a = ack[c.key];
+    if (a && migrate && a.fp !== c.fp) a.fp = c.fp;
     if (a && a.fp === c.fp) { c.st = a.st; done.push(c); }
     else { if (a) { c.changed = true; c.prevSt = a.st; } open.push(c); }
   });
+  if (d.settings && d.settings.rcAckV !== 2 && !extra) d.settings.rcAckV = 2;
   return { open, done };
 }
 function ckSetAck(items, st) { commit(() => { const d = doc; d.settings = d.settings || {}; d.settings.rcAck = d.settings.rcAck || {}; items.forEach(c => { d.settings.rcAck[c.key] = { st, fp: c.fp, msg: c.msg, sev: c.sev }; }); }); }
@@ -6621,7 +6630,7 @@ function pdfExport(opt) {
     }
     /* clean top view */
     if (want.has('tv')) {
-      const tv = tvBuild(doc, R, { pn: S.tvPn !== false });
+      const tv = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace });
       if (tv.count) { host.innerHTML = tv.svg; const sv = host.firstElementChild, vb = sv.viewBox.baseVal, port = vb.height > vb.width * 1.05, pg = newPage('Clean top view', port), pw = port ? PH : PW, ph = port ? PW : PH;
         pdfDrawSvg(pg, sv, { x: M, y: TOP - 6, w: pw - 2 * M, h: ph - M - 16 - (TOP - 6) }, { x: vb.x, y: vb.y, w: vb.width, h: vb.height }); }
     }
@@ -7544,8 +7553,9 @@ function ccAct(a, el) {
     case 'ccpdf': pdfSave({ size: (S.pdfOpt && S.pdfOpt.size) || 'letter', sections: ['cc'], lengths: true }, '_connection-cards'); return true;
     case 'showcc': S.page = null; S.sheet = 'cc'; render(); return true;
     case 'tvpdf': pdfSave({ size: (S.pdfOpt && S.pdfOpt.size) || 'letter', sections: ['tv'], lengths: true }, '_top-view'); return true;
-    case 'tvsvg': { const r = tvBuild(doc, R, { pn: S.tvPn !== false }); if (r.count) saveFile(libFileName(doc.name + '_top-view', '.svg'), new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml').then(ok => toast(ok ? 'Picture saved.' : 'The picture was not saved.', !ok)); return true; }
+    case 'tvsvg': { const r = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace }); if (r.count) saveFile(libFileName(doc.name + '_top-view', '.svg'), new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml').then(ok => toast(ok ? 'Picture saved.' : 'The picture was not saved.', !ok)); return true; }
     case 'tvpn': S.tvPn = !!el.checked; render(); return true;
+    case 'tvface': S.tvFace = !!el.checked; render(); return true;
   }
   return false;
 }
@@ -10607,35 +10617,136 @@ function dgApply() {
    branch lengths and a title block), laid out where the parts sit on the Top Level sheet. Built as one SVG string, like the wiring diagram. ---- */
 const TV_FONT = 'Arial, Helvetica, sans-serif';
 function tvLen(v) { return v == null ? '' : (isMetric() ? lenStr(v) : lenNum(v) + '"'); }
+/* Side view of a connector, drawn the way a harness drawing shows it: the wire end points at the branch and the mating end faces away.
+   dr = direction from the part to its branch. bt = its boot { shape: 'S' | 'R' | 'T' | 'Y', rot } or null: a straight boot grows the wire end, a right angle boot turns the connector away from the cable
+   (rot 90 and 270 put the face to the right or left of the cable; 0 and 180 point it at you or away, drawn as a face-on ring). */
+function tvProfile(n, dr0, pc, sil, bt) {
+  const pnU = String(n.pn || '').toUpperCase(), horiz = Math.abs(dr0.x) >= Math.abs(dr0.y), sx = horiz ? (dr0.x >= 0 ? 1 : -1) : (dr0.y >= 0 ? 1 : -1);
+  const mil = sil.t === 'circle' && (/^(MS|D38999|M\d|PT0|JT0|CA3|VG|ECS|MIL)/.test(pnU) || pc > 6), sensor = sil.t === 'circle' && !mil;
+  const st = 'fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"', th = 'fill="none" stroke="#111" stroke-width="0.8"', f = v => roundTo(v, 1);
+  /* connector body: mating face at x = 0, rear end at x = Lb, Wr = height at the rear end; rg = the usual wire end part (seal or backshell) of length Rl */
+  let bg = '', rg = '', Lb, Rl, W, Wr, latch = 0;
+  if (mil) {
+    W = clampN(20 + pc * 0.5, 26, 38); Lb = 46; Wr = W * 0.76; Rl = 20; const h = W / 2;
+    bg = `<rect x="0" y="${f(-h)}" width="16" height="${f(W)}" rx="2.5" ${st}/>` + [4, 8, 12].map(o => `<line x1="${o}" x2="${o}" y1="${f(-h + 3)}" y2="${f(h - 3)}" ${th}/>`).join('') + `<rect x="16" y="${f(-h - 2)}" width="6" height="${f(W + 4)}" rx="1" ${st}/><rect x="22" y="${f(-Wr / 2)}" width="24" height="${f(Wr)}" ${st}/>`;
+    rg = `<path d="M${Lb} ${f(-Wr / 2)}L${Lb + 13} ${f(-W * 0.2)}V${f(W * 0.2)}L${Lb} ${f(Wr / 2)}z" ${st}/><rect x="${Lb + 13}" y="${f(-W * 0.2)}" width="7" height="${f(W * 0.4)}" ${st}/>`; W += 4;
+  } else if (sensor) {
+    W = clampN(Math.max(sil.w * 0.5, 20), 20, 28); Lb = 35; Wr = W * 0.8; Rl = 15; const h = W / 2;
+    bg = `<rect x="0" y="${f(-h)}" width="9" height="${f(W)}" rx="3" ${st}/><rect x="9" y="${f(-Wr / 2)}" width="26" height="${f(Wr)}" ${st}/><line x1="14" x2="14" y1="${f(-Wr / 2)}" y2="${f(Wr / 2)}" ${th}/>`;
+    rg = `<path d="M${Lb} ${f(-Wr / 2)}L${Lb + 12} ${f(-W * 0.2)}V${f(W * 0.2)}L${Lb} ${f(Wr / 2)}z" ${st}/><rect x="${Lb + 12}" y="${f(-W * 0.2)}" width="3" height="${f(W * 0.4)}" ${st}/>`;
+  } else {
+    W = clampN(16 + pc * 2.2, 22, 40); latch = 6; Lb = 40; Wr = W * 0.8; Rl = 12; const h = W / 2;
+    bg = `<rect x="0" y="${f(-h)}" width="${Lb}" height="${f(W)}" rx="3" ${st}/><path d="M8 ${f(-h)}L12 ${f(-h - latch)}H${Lb - 10}L${Lb - 2} ${f(-h)}" ${st}/><line x1="5" x2="5" y1="${f(-h + 3)}" y2="${f(h - 3)}" ${th}/>`;
+    rg = `<rect x="${Lb}" y="${f(-Wr / 2)}" width="${Rl}" height="${f(Wr)}" rx="1.5" ${st}/><line x1="${Lb}" x2="${Lb}" y1="${f(-h)}" y2="${f(h)}" ${th}/>`;
+  }
+  const shape = bt && bt.shape, tr = horiz ? (sx > 0 ? '' : ' scale(-1 1)') : (sx > 0 ? ' rotate(90)' : ' rotate(-90)'), grp = (inner) => `<g transform="translate(${f(n.x)} ${f(n.y)})${tr}">${inner}</g>`;
+  const boot = (len, w0, w1) => `<path d="M${Lb} ${f(-w0 / 2)}C${Lb + len * 0.35} ${f(-w0 / 2)} ${Lb + len * 0.5} ${f(-w1 / 2)} ${Lb + len} ${f(-w1 / 2)}V${f(w1 / 2)}C${Lb + len * 0.5} ${f(w1 / 2)} ${Lb + len * 0.35} ${f(w0 / 2)} ${Lb} ${f(w0 / 2)}z" ${st}/>` + [0.28, 0.5, 0.72].map(q => { const x = Lb + len * q, w = (w0 + (w1 - w0) * Math.min(1, q * 1.3)) / 2; return `<line x1="${f(x)}" x2="${f(x)}" y1="${f(-w + 1.5)}" y2="${f(w - 1.5)}" ${th}/>`; }).join('');
+  if (shape === 'R') {
+    const e = Wr / 2 + 6, toLoc = v => horiz ? (sx > 0 ? { x: v.x, y: v.y } : { x: -v.x, y: v.y }) : (sx > 0 ? { x: v.y, y: -v.x } : { x: -v.y, y: v.x }), rt = toLoc({ x: -dr0.y, y: dr0.x }), rot = (((+bt.rot || 0) % 360) + 360) % 360, side = rot === 90 ? Math.sign(rt.y) || 1 : rot === 270 ? -(Math.sign(rt.y) || 1) : 0;
+    const el = `<rect x="${f(-e)}" y="${f(-e)}" width="${f(2 * e)}" height="${f(2 * e)}" rx="${f(e * 0.55)}" ${st}/><rect x="${f(e - 1)}" y="${f(-Wr * 0.22)}" width="9" height="${f(Wr * 0.44)}" ${st}/>`;
+    let inner;
+    if (side) inner = `<g transform="translate(0 ${f(side * (e + Lb))}) rotate(${-side * 90})">${bg}</g>` + el;
+    else inner = el + `<circle cx="0" cy="0" r="${f(e * 0.55)}" fill="${rot === 180 ? '#fff' : '#fff'}" stroke="#111" stroke-width="1.1"${rot === 180 ? ' stroke-dasharray="2.5 2"' : ''}/><circle cx="0" cy="0" r="${f(e * 0.2)}" fill="#111"/>`;
+    const Lx = 2 * e + 10, ext = side ? e + Lb + e : 2 * e;
+    return { svg: grp(`<g transform="translate(${f(-(e + 5) + e)} 0)">${inner}</g>`), bw: horiz ? Lx : ext, bh: horiz ? ext : Lx, dr: horiz ? { x: sx, y: 0 } : { x: 0, y: sx }, boot: true };
+  }
+  let rear = rg, Lt = Lb + Rl;
+  if (shape) { const bl = 30; rear = boot(bl, Wr, Wr * 0.42) + `<rect x="${Lb + bl}" y="${f(-Wr * 0.21)}" width="4" height="${f(Wr * 0.42)}" ${st}/>`; Lt = Lb + bl + 4;
+    if (shape === 'T') { rear += `<rect x="${Lb + bl + 4}" y="${f(-Wr * 0.7)}" width="7" height="${f(Wr * 1.4)}" rx="2" ${st}/>`; Lt += 7; }
+    if (shape === 'Y') { rear += `<path d="M${Lb + bl + 4} ${f(-Wr * 0.15)}L${Lb + bl + 14} ${f(-Wr * 0.5)}M${Lb + bl + 4} ${f(Wr * 0.15)}L${Lb + bl + 14} ${f(Wr * 0.5)}" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>`; Lt += 12; } }
+  return { svg: grp(`<g transform="translate(${f(-Lt / 2)} 0)">${bg}${rear}</g>`), bw: horiz ? Lt : W + latch, bh: horiz ? W + latch : Lt, dr: horiz ? { x: sx, y: 0 } : { x: 0, y: sx }, boot: !!shape };
+}
+/* boots on the drawing: a connector's boot (the ones the Bill of Materials counts: the automatic boot for the part, or the one you picked) and the molded boot on a branch point */
+function tvBootInfo(d, r) {
+  const m = new Map(); let used = []; try { used = bootsFor(d, r).used || []; } catch (e) { /* no catalog: only the boots you picked show */ }
+  used.forEach(u => { if (u.node) m.set(u.node.id, { shape: u.node.boot === 'R' ? 'R' : 'S', rot: u.node.bootRot, pn: u.boot && u.boot.pn }); });
+  d.nodes.forEach(n => { if (n.kind === 'connector' && /^[SRTY]$/.test(n.boot || '') && !m.has(n.id)) m.set(n.id, { shape: n.boot, rot: n.bootRot, pn: n.bootPn || '' }); });
+  d.nodes.forEach(n => { let ext = false; try { ext = bxExtended(n); } catch (e) { } if (ext) { const sh = bxShape(n); if (sh && sh !== 'none') m.set(n.id, { shape: sh, rot: bxRot(n), pn: bxPn(n) || '' }); } });
+  return m;
+}
 function tvBuild(d, r, o) {
   o = o || {}; try { layoutSplices(null); } catch (e) { /* positions stay as saved */ }
   const per = r && r.perBundle ? r.perBundle : new Map(), meta = d.meta || {}, X = esc, t = (x, y, s, a) => `<text x="${roundTo(x, 1)}" y="${roundTo(y, 1)}"${a && a.anchor ? ` text-anchor="${a.anchor}"` : ''} font-family="${TV_FONT}" font-size="${(a && a.size) || 11}"${a && a.bold ? ' font-weight="700"' : ''} fill="${(a && a.fill) || '#111'}">${X(s)}</text>`;
   const bundles = d.bundles.filter(b => nodeById(d, b.a) && nodeById(d, b.b)), pts = []; let body = '', lines = '', lens = '';
   const grow = (x, y, w, h) => pts.push({ x0: x, y0: y, x1: x + w, y1: y + h });
-  /* branches: thin black lines; thick ones (many wires) are drawn as an outline */
-  bundles.forEach(b => {
-    const p = bundlePts(b), n = (per.get(b.id) || []).length, w = n ? Math.min(7, 1.5 + 1.15 * Math.sqrt(n)) : 1.5, dd = path(p);
-    lines += `<path d="${dd}" fill="none" stroke="#111" stroke-width="${roundTo(Math.max(1.4, w * 0.85), 1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
-    p.forEach(q => grow(q.x - 4, q.y - 4, 8, 8));
-    const txt = tvLen(b.len); if (txt) { const m = lblPt(b), bw = txt.length * 6.1 + 8; lens += `<rect x="${roundTo(m.x - bw / 2, 1)}" y="${roundTo(m.y - 7.5, 1)}" width="${roundTo(bw, 1)}" height="15" fill="#fff"/>` + t(m.x, m.y + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(m.x - bw / 2, m.y - 8, bw, 16); }
+  /* Tidy layout: your Top Level sheet gives the order and rough place of every part, and this view squares it up like a drawing sheet. Every run is horizontal or vertical with a rounded corner, side branches leave the main run at right angles, and connectors sit on the end of a straight stub so they point the way the run enters. Connectors that would sit on top of each other are moved apart first, so names stay readable. */
+  const adj = new Map(); bundles.forEach(bq => [bq.a, bq.b].forEach(id => { if (!adj.has(id)) adj.set(id, []); adj.get(id).push(bq); }));
+  const pos = new Map(d.nodes.map(n => [n.id, { x: n.x, y: n.y }])), inAx = new Map(), paths = new Map(), toward = new Map(), seenN = new Set(), doneB = new Set(), deg = id => (adj.get(id) || []).length;
+  const big = bundles.slice().sort((p1, p2) => (per.get(p2.id) || []).length - (per.get(p1.id) || []).length)[0];
+  const rootOf = big ? (deg(big.a) === 1 ? big.a : deg(big.b) === 1 ? big.b : big.a) : null, starts = (rootOf ? [rootOf] : []).concat(d.nodes.map(n => n.id).filter(id => adj.has(id)));
+  const unit = (u, v) => { const dx = u.x - v.x, dy = u.y - v.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
+  /* keep end connectors (and their names) from landing on each other */
+  { const lv = d.nodes.filter(n => n.kind === 'connector' && deg(n.id) === 1).map(n => { const g = geom(n), sl = g.sil || { w: 48, h: 36 }, nm = [lab(n), n.devName || '', o.pn === false ? '' : (n.pn || '')], tw = Math.max(...nm.map(q => String(q).length)) * 6.6 + 10; return { n, q: pos.get(n.id), w: Math.max(sl.w, 28, tw) + 14, h: Math.max(sl.h, 28, o.face ? 0 : 40) + 44 }; });
+    for (let it = 0; it < 60; it++) { let moved = false; for (let i = 0; i < lv.length; i++) for (let j = i + 1; j < lv.length; j++) { const A = lv[i], B2 = lv[j], ox = (A.w + B2.w) / 2 - Math.abs(A.q.x - B2.q.x), oy = (A.h + B2.h) / 2 - Math.abs(A.q.y - B2.q.y); if (ox > 0 && oy > 0) { moved = true; if (ox < oy) { const sg = A.q.x <= B2.q.x ? 1 : -1; A.q.x -= sg * ox / 2; B2.q.x += sg * ox / 2; } else { const sg = A.q.y <= B2.q.y ? 1 : -1; A.q.y -= sg * oy / 2; B2.q.y += sg * oy / 2; } } } if (!moved) break; } }
+  starts.forEach(st => {
+    if (seenN.has(st) || !adj.has(st)) return; seenN.add(st); const qu = [st];
+    while (qu.length) {
+      const id = qu.shift(), P = pos.get(id);
+      /* three or more end connectors stacked in a column (a row of sensors) hang off a straight spine with a short leg each */
+      const stack = new Map(); (adj.get(id) || []).forEach(bq => { const oid = bq.a === id ? bq.b : bq.a; if (deg(oid) !== 1 || seenN.has(oid) && !doneB.has(bq.id)) return; const C0 = pos.get(oid); ['x', 'y'].forEach(ax => { const k = ax + Math.round(C0[ax] / 24); stack.set(k, (stack.get(k) || 0) + 1); }); });
+      const stackOf = oid => { const C0 = pos.get(oid), cx = stack.get('x' + Math.round(C0.x / 24)) || 0, cy = stack.get('y' + Math.round(C0.y / 24)) || 0; return cx >= 3 && cx >= cy ? 'col' : cy >= 3 ? 'row' : ''; };
+      (adj.get(id) || []).slice().sort((p1, p2) => (per.get(p2.id) || []).length - (per.get(p1.id) || []).length).forEach(bq => {
+        if (doneB.has(bq.id)) return; doneB.add(bq.id);
+        const oid = bq.a === id ? bq.b : bq.a, C = pos.get(oid), fresh = !seenN.has(oid); if (fresh) { seenN.add(oid); qu.push(oid); }
+        const leaf = deg(oid) === 1;
+        if (fresh && leaf) { const mx = Math.abs(C.x - P.x), my = Math.abs(C.y - P.y); if (Math.min(mx, my) < 24) { if (mx < my) C.x = P.x; else C.y = P.y; } }
+        const dx = C.x - P.x, dy = C.y - P.y, ax0 = inAx.get(id); let a1;
+        if (Math.abs(dx) < 1) a1 = 'y'; else if (Math.abs(dy) < 1) a1 = 'x';
+        else if (!ax0) a1 = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        else if (deg(id) >= 3) { const perp = ax0 === 'x' ? Math.abs(dy) : Math.abs(dx); a1 = perp < 16 ? ax0 : (ax0 === 'x' ? 'y' : 'x'); }
+        else a1 = ax0;
+        const stk = leaf && fresh && deg(id) >= 3 ? stackOf(oid) : '', zst = stk === 'col' && Math.abs(dx) >= 30 && Math.abs(dy) >= 10 ? 'x' : stk === 'row' && Math.abs(dy) >= 30 && Math.abs(dx) >= 10 ? 'y' : ''; if (zst) a1 = zst;
+        const perpAx = a1 === 'x' ? 'y' : 'x', perpOff = Math.abs(perpAx === 'x' ? dx : dy), alongOff = Math.abs(a1 === 'x' ? dx : dy);
+        /* a pair of connectors hanging off one junction: share a short stem, then split, so each has its own run and its own length label */
+        const zig = !!zst || leaf && fresh && !stk && deg(id) >= 3 && ax0 && a1 !== ax0 && perpOff >= 30 && alongOff >= 30, straight = Math.abs(dx) < 1 || Math.abs(dy) < 1, pts = zig ? (a1 === 'y' ? [{ x: P.x, y: P.y }, { x: P.x, y: P.y + dy / 2 }, { x: C.x, y: P.y + dy / 2 }, { x: C.x, y: C.y }] : [{ x: P.x, y: P.y }, { x: P.x + dx / 2, y: P.y }, { x: P.x + dx / 2, y: C.y }, { x: C.x, y: C.y }]) : straight ? [{ x: P.x, y: P.y }, { x: C.x, y: C.y }] : [{ x: P.x, y: P.y }, a1 === 'x' ? { x: C.x, y: P.y } : { x: P.x, y: C.y }, { x: C.x, y: C.y }];
+        paths.set(bq.id, { pts, from: id });
+        if (fresh) inAx.set(oid, zig ? a1 : straight ? (Math.abs(dx) >= 1 ? 'x' : 'y') : (a1 === 'x' ? 'y' : 'x'));
+        if (!toward.has(id)) toward.set(id, unit(pts[1], pts[0])); if (!toward.has(oid)) toward.set(oid, unit(pts[pts.length - 2], pts[pts.length - 1]));
+      });
+    }
   });
+  const boots = tvBootInfo(d, r);
+  const tvHalf = hn => { const sl = (geom(hn).sil) || { t: 'rect', w: 48, h: 36 }; return tvProfile(hn, { x: 1, y: 0 }, pinList(hn).length, sl, boots.get(hn.id)).bw / 2; };
+  const rpath = (pq, r) => { let dd = 'M' + roundTo(pq[0].x, 1) + ' ' + roundTo(pq[0].y, 1); for (let i = 1; i < pq.length; i++) { const c = pq[i], pv = pq[i - 1], nx = pq[i + 1]; if (nx) { const l1 = Math.hypot(c.x - pv.x, c.y - pv.y), l2 = Math.hypot(nx.x - c.x, nx.y - c.y), rr = Math.min(r, l1 / 2, l2 / 2), a = { x: c.x + (pv.x - c.x) / (l1 || 1) * rr, y: c.y + (pv.y - c.y) / (l1 || 1) * rr }, e = { x: c.x + (nx.x - c.x) / (l2 || 1) * rr, y: c.y + (nx.y - c.y) / (l2 || 1) * rr }; dd += `L${roundTo(a.x, 1)} ${roundTo(a.y, 1)}Q${roundTo(c.x, 1)} ${roundTo(c.y, 1)} ${roundTo(e.x, 1)} ${roundTo(e.y, 1)}`; } else dd += `L${roundTo(c.x, 1)} ${roundTo(c.y, 1)}`; } return dd; };
+  bundles.forEach(b => {
+    const pq = paths.get(b.id); if (!pq) return; const p = pq.pts.map(q => ({ x: q.x, y: q.y })), n = (per.get(b.id) || []).length, w = n ? Math.min(8, 1.6 + 1.3 * Math.sqrt(n)) : 1.6;
+    /* the line stops at the wire end of a connector's side view, so the length label sits on the part of the run you can see */
+    [[0, 1, pq.from], [p.length - 1, p.length - 2, pq.from === b.a ? b.b : b.a]].forEach(([i, j, nid]) => { const hn = d.nodes.find(q => q.id === nid); if (!hn || hn.kind !== 'connector' || o.face) return; const half = tvHalf(hn); const dx = p[i].x - p[j].x, dy = p[i].y - p[j].y, l = Math.hypot(dx, dy); if (l > half + 10) { p[i].x -= dx / l * half; p[i].y -= dy / l * half; } });
+    lines += `<path d="${rpath(p, 36)}" fill="none" stroke="#111" stroke-width="${roundTo(Math.max(1.6, w), 1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    p.forEach(q => grow(q.x - 4, q.y - 4, 8, 8));
+    /* the length is a dimension drawn beside the run (thin line with end ticks), not a label sitting on the wire */
+    const txt = b.len ? tvLen(b.len) : ''; if (txt) {
+      let bi = 0, bl = -1; for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); if (l > bl) { bl = l; bi = i; } }
+      const lastL = Math.hypot(p[p.length - 1].x - p[p.length - 2].x, p[p.length - 1].y - p[p.length - 2].y); if (p.length > 2 && lastL >= 24) { bi = p.length - 1; bl = lastL; }
+      const A = p[bi - 1], B2 = p[bi], hz = Math.abs(B2.x - A.x) >= Math.abs(B2.y - A.y), tw = txt.length * 6.1 + 8, OF = 13, sd = hz ? -1 : 1;
+      const a1x = hz ? A.x : A.x + sd * OF, a1y = hz ? A.y + sd * OF : A.y, b1x = hz ? B2.x : B2.x + sd * OF, b1y = hz ? B2.y + sd * OF : B2.y, mx = (a1x + b1x) / 2, my = (a1y + b1y) / 2, th = 'stroke="#111" stroke-width="0.8"';
+      const tick = (q, x1, y1) => `<line x1="${roundTo(q.x, 1)}" y1="${roundTo(q.y, 1)}" x2="${roundTo(x1 + (hz ? 0 : sd * 3), 1)}" y2="${roundTo(y1 + (hz ? sd * 3 : 0), 1)}" ${th}/>`;
+      if (bl >= tw + 20) { lens += tick(A, a1x, a1y) + tick(B2, b1x, b1y) + `<line x1="${roundTo(a1x, 1)}" y1="${roundTo(a1y, 1)}" x2="${roundTo(b1x, 1)}" y2="${roundTo(b1y, 1)}" ${th}/>`; lens += hz ? `<rect x="${roundTo(mx - tw / 2, 1)}" y="${roundTo(my - 7, 1)}" width="${roundTo(tw, 1)}" height="14" fill="#fff"/>` : `<rect x="${roundTo(mx - 8, 1)}" y="${roundTo(my - tw / 2, 1)}" width="16" height="${roundTo(tw, 1)}" fill="#fff"/>`; }
+      /* vertical runs: the figure is written level, just off the line, so it reads without turning your head */
+      const tx = hz ? mx : mx + (bl >= tw + 20 ? 0 : sd * 4), ty = hz ? my : my;
+      if (hz) { lens += t(tx, ty + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(mx - tw / 2, my - 8, tw, 16); grow(A.x, Math.min(A.y, a1y) - 2, Math.abs(B2.x - A.x), 18); }
+      else { lens += bl >= tw + 20 ? `<rect x="${roundTo(mx - tw / 2, 1)}" y="${roundTo(my - 7, 1)}" width="${roundTo(tw, 1)}" height="14" fill="#fff"/>` : ''; lens += t(bl >= tw + 20 ? mx : mx + tw / 2 - 2, my + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(mx - tw / 2, my - 8, tw + 8, 16); }
+    }  });
   /* connection points */
-  const dirOf = n => { const b = bundles.find(q => q.a === n.id || q.b === n.id); if (!b) return { x: 0, y: 1 }; const q = adjPt(b, n.id), dx = q.x - n.x, dy = q.y - n.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
+  const dirOf = n => toward.get(n.id) || { x: 0, y: 1 };
   const hexP = (x, y, k) => `M${roundTo(x - 7.5 * k, 1)} ${roundTo(y - 13 * k, 1)}H${roundTo(x + 7.5 * k, 1)}L${roundTo(x + 15 * k, 1)} ${roundTo(y, 1)} ${roundTo(x + 7.5 * k, 1)} ${roundTo(y + 13 * k, 1)}H${roundTo(x - 7.5 * k, 1)}L${roundTo(x - 15 * k, 1)} ${roundTo(y, 1)}z`;
   const sgLead = new Map(); spliceGroups(null).forEach(gp => gp.forEach(q => sgLead.set(q.id, gp)));
-  d.nodes.forEach(n => {
+  d.nodes.map(n0 => { const q = pos.get(n0.id); return q ? Object.assign({}, n0, { x: q.x, y: q.y }) : n0; }).forEach(n => {
     if (n.kind === 'connector') {
-      const g = geom(n), dr = dirOf(n), horiz = Math.abs(dr.x) > Math.abs(dr.y), sil = g.sil || { t: 'rect', w: 48, h: 36 };
-      let bw = sil.w, bh = sil.h; if (sil.t !== 'circle' && horiz !== (bw < bh)) { const q = bw; bw = bh; bh = q; }
-      if (sil.t !== 'circle') { bw = Math.max(bw, 26); bh = Math.max(bh, 26); }
-      const x = n.x, y = n.y, pn = pinList(n).length, k = Math.min(pn, 24); let dots = '';
-      if (sil.t === 'circle') { const rr = bw / 2; body += `<circle cx="${x}" cy="${y}" r="${roundTo(rr, 1)}" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="${roundTo(rr - 4, 1)}" fill="none" stroke="#111" stroke-width="0.8"/>`; bh = bw; }
+      const g = geom(n), sil = g.sil || { t: 'rect', w: 48, h: 36 }; let dr = dirOf(n);
+      const bti = boots.get(n.id), pf = o.face ? null : tvProfile(n, dr, pinList(n).length, sil, bti); if (pf) dr = pf.dr;
+      const horiz = Math.abs(dr.x) > Math.abs(dr.y);
+      let bw = pf ? pf.bw : sil.w, bh = pf ? pf.bh : sil.h; if (!pf && sil.t !== 'circle' && horiz !== (bw < bh)) { const q = bw; bw = bh; bh = q; }
+      if (!pf && sil.t !== 'circle') { bw = Math.max(bw, 26); bh = Math.max(bh, 26); }
+      const x = n.x, y = n.y, pn = pinList(n).length, k = pf ? 0 : Math.min(pn, 24); let dots = '';
+      if (pf) body += pf.svg;
+      else if (sil.t === 'circle') { const rr = bw / 2; body += `<circle cx="${x}" cy="${y}" r="${roundTo(rr, 1)}" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="${roundTo(rr - 4, 1)}" fill="none" stroke="#111" stroke-width="0.8"/>`; bh = bw; }
       else body += `<rect x="${roundTo(x - bw / 2, 1)}" y="${roundTo(y - bh / 2, 1)}" width="${roundTo(bw, 1)}" height="${roundTo(bh, 1)}" rx="4" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="${roundTo(x - bw / 2 + 4, 1)}" y="${roundTo(y - bh / 2 + 4, 1)}" width="${roundTo(bw - 8, 1)}" height="${roundTo(bh - 8, 1)}" rx="2" fill="none" stroke="#111" stroke-width="0.8"/>`;
       if (k) { const iw = Math.max(8, bw - 16), ih = Math.max(8, bh - 16), cols = Math.max(1, Math.min(k, Math.round(Math.sqrt(k * iw / ih)))), rows = Math.ceil(k / cols); for (let i = 0; i < k; i++) { const cx = x - iw / 2 + (cols === 1 ? iw / 2 : (i % cols) * iw / (cols - 1)), cy = y - ih / 2 + (rows === 1 ? ih / 2 : Math.floor(i / cols) * ih / (rows - 1)); dots += `<circle cx="${roundTo(cx, 1)}" cy="${roundTo(cy, 1)}" r="1.7" fill="#111"/>`; } body += dots; }
       /* names go on the side away from the branch */
-      const l1 = lab(n), l2 = pgTrim(n.devName || (n.alias && n.alias !== n.name ? n.name : ''), 26), l3 = o.pn === false ? '' : (n.pn || ''), ls = [l1, l2, l3].filter(Boolean), lh = 13;
-      const sz = [12.5, 10.5, 9], fl = ['#111', '#111', '#555'];
-      const draw = (i, tx, ty, anc) => { let s = t(tx, ty, ls[i], { anchor: anc, size: sz[[l1, l2, l3].indexOf(ls[i]) < 0 ? i : i], bold: i === 0, fill: fl[i] }); if (i === 0) { const w = String(ls[0]).length * 7, x0 = anc === 'middle' ? tx - w / 2 : anc === 'end' ? tx - w : tx; s += `<line x1="${roundTo(x0, 1)}" x2="${roundTo(x0 + w, 1)}" y1="${roundTo(ty + 2.5, 1)}" y2="${roundTo(ty + 2.5, 1)}" stroke="#111" stroke-width="0.9"/>`; } return s; };
+      const l1 = lab(n), l2 = pgTrim(n.devName || (n.alias && n.alias !== n.name ? n.name : ''), 26), l3 = o.pn === false ? '' : (n.pn || ''), l4 = bti && bti.pn ? 'Boot ' + bti.pn : '', ls = [l1, l2, l3, l4].filter(Boolean), lh = 13;
+      const sz = [12.5, 10.5, 9, 8.5], fl = ['#111', '#111', '#555', '#6b6b6b'];
+      const draw = (i, tx, ty, anc) => { let s = t(tx, ty, ls[i], { anchor: anc, size: (l4 && ls[i] === l4 ? 8.5 : sz[i]), bold: i === 0, fill: (l4 && ls[i] === l4 ? '#6b6b6b' : fl[i]) }); if (i === 0) { const w = String(ls[0]).length * 7, x0 = anc === 'middle' ? tx - w / 2 : anc === 'end' ? tx - w : tx; s += `<line x1="${roundTo(x0, 1)}" x2="${roundTo(x0 + w, 1)}" y1="${roundTo(ty + 2.5, 1)}" y2="${roundTo(ty + 2.5, 1)}" stroke="#111" stroke-width="0.9"/>`; } return s; };
       let tx, anc, y0;
       if (horiz) { tx = dr.x > 0 ? x - bw / 2 - 7 : x + bw / 2 + 7; anc = dr.x > 0 ? 'end' : 'start'; y0 = y - (ls.length - 1) * lh / 2 + 4; ls.forEach((_, i) => { body += draw(i, tx, y0 + i * lh, anc); }); const tw = Math.max(...ls.map(q => String(q).length)) * 6.4 + 8; grow(anc === 'end' ? tx - tw : tx, y - 24, tw, 48); }
       else if (dr.y > 0) { y0 = y - bh / 2 - 8 - (ls.length - 1) * lh; ls.forEach((_, i) => { body += draw(i, x, y0 + i * lh, 'middle'); }); const tw = Math.max(...ls.map(q => String(q).length)) * 6.4 + 8; grow(x - tw / 2, y0 - 12, tw, ls.length * lh + 14); }
@@ -10643,14 +10754,26 @@ function tvBuild(d, r, o) {
       grow(x - bw / 2 - 2, y - bh / 2 - 2, bw + 4, bh + 4);
     } else if (n.kind === 'splice') {
       const hh = n.host && nodeById(d, n.host), grp = sgLead.get(n.id);
-      if (grp && grp[0] !== n) return;
+      if (grp && grp[0].id !== n.id) return;
       const names = grp ? grp.map(lab) : [lab(n)];
-      if (hh && hh.kind === 'connector') { const gm = geom(hh); body += `<line x1="${n.x}" y1="${n.y}" x2="${roundTo(Math.max(hh.x - gm.w / 2, Math.min(hh.x + gm.w / 2, n.x)), 1)}" y2="${roundTo(Math.max(hh.y - gm.h / 2, Math.min(hh.y + gm.h / 2, n.y)), 1)}" stroke="#111" stroke-width="1" stroke-dasharray="3 2"/>`; }
+      if (hh && hh.kind === 'connector') { const gm = geom(hh), hp = pos.get(hh.id) || hh; body += `<line x1="${n.x}" y1="${n.y}" x2="${roundTo(Math.max(hp.x - gm.w / 2, Math.min(hp.x + gm.w / 2, n.x)), 1)}" y2="${roundTo(Math.max(hp.y - gm.h / 2, Math.min(hp.y + gm.h / 2, n.y)), 1)}" stroke="#111" stroke-width="1" stroke-dasharray="3 2"/>`; }
       body += `<path d="${hexP(n.x, n.y, 0.8)}" fill="#fff" stroke="#111" stroke-width="1.4"/>`;
       if (names.length > 1) body += t(n.x, n.y + 3.5, String(names.length), { anchor: 'middle', size: 10, bold: true });
       names.forEach((nm, i) => { body += t(n.x, n.y + 26 + i * 11, nm, { anchor: 'middle', size: 10.5, bold: true }); });
       grow(n.x - 14, n.y - 12, 28, 30 + names.length * 11);
     } else {
+      const bi = n.kind === 'branch' ? boots.get(n.id) : null;
+      if (bi && bi.shape) {
+        /* a molded boot on a branch point: drawn on the run it sits on, with its part number under it */
+        const dv = toward.get(n.id) || { x: 1, y: 0 }, hz = Math.abs(dv.x) >= Math.abs(dv.y), stb = 'fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"', rot = (((+bi.rot || 0) % 360) + 360) % 360, sd = rot === 270 ? -1 : 1; let g;
+        if (bi.shape === 'R') g = `<rect x="-11" y="-11" width="22" height="22" rx="7" ${stb}/><rect x="10" y="-4" width="7" height="8" ${stb}/>`;
+        else if (bi.shape === 'T') g = `<rect x="-20" y="-7" width="40" height="14" rx="5" ${stb}/><rect x="-7" y="${sd > 0 ? 6 : -20}" width="14" height="14" rx="3" ${stb}/>`;
+        else if (bi.shape === 'Y') g = `<path d="M-20 -6H0L16 -13V-5L6 0 16 5V13L0 6H-20z" ${stb}/>`;
+        else g = `<rect x="-20" y="-8" width="40" height="16" rx="8" ${stb}/>` + [-8, 0, 8].map(q => `<line x1="${q}" x2="${q}" y1="-6" y2="6" stroke="#111" stroke-width="0.8"/>`).join('');
+        body += `<g transform="translate(${roundTo(n.x, 1)} ${roundTo(n.y, 1)})${hz ? '' : ' rotate(90)'}">${g}</g>`;
+        if (bi.pn) body += t(n.x, n.y + 27, 'Boot ' + bi.pn, { anchor: 'middle', size: 8.5, fill: '#6b6b6b' });
+        grow(n.x - 22, n.y - 20, 44, 52);
+      }
       body += `<circle cx="${n.x}" cy="${n.y}" r="4" fill="#111"/>`; grow(n.x - 5, n.y - 5, 10, 10);
     }
   });
@@ -10668,7 +10791,7 @@ function tvBuild(d, r, o) {
   return { svg, w: W, h: H, count: d.nodes.length };
 }
 function tvSheetHtml() {
-  const r = tvBuild(doc, R, { pn: S.tvPn !== false }), bar = `<div class="tbar"><b>Clean Top View</b><span class="hint">A tidy outline drawing of the top level layout for printing: plain connector symbols, branch lengths, title block. It follows the positions on the Top Level sheet, so move parts there.</span><span class="sp"></span><label class="chk"><input type="checkbox" data-act="tvpn" ${S.tvPn !== false ? 'checked' : ''}> Part numbers</label><button class="btn sm primary" data-act="tvpdf">Save PDF</button><button class="btn sm" data-act="tvsvg">Save picture (SVG)</button><button class="btn sm" onclick="window.print()">Print</button></div>`;
+  const r = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace }), bar = `<div class="tbar"><b>Clean Top View</b><span class="hint">A tidy outline drawing of the top level layout for printing: plain connector symbols, branch lengths, title block. It follows the positions on the Top Level sheet, so move parts there.</span><span class="sp"></span><label class="chk"><input type="checkbox" data-act="tvpn" ${S.tvPn !== false ? 'checked' : ''}> Part numbers</label><label class="chk"><input type="checkbox" data-act="tvface" ${S.tvFace ? 'checked' : ''}> Face view</label><button class="btn sm primary" data-act="tvpdf">Save PDF</button><button class="btn sm" data-act="tvsvg">Save picture (SVG)</button><button class="btn sm" onclick="window.print()">Print</button></div>`;
   if (!r.count) return bar + '<p class="hint" style="padding:14px">Add connectors and branches on the Top Level sheet and the drawing appears here.</p>';
   return bar + `<div class="tvwrap" style="padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;margin:8px 12px;overflow:auto">${r.svg.replace('<svg ', '<svg style="width:100%;height:auto;max-height:78vh;display:block" ')}</div>`;
 }
@@ -12113,8 +12236,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 124;
-const APP_NOTES = ["Heat-shrink boots recompiled from ProWire and MilSpecWiring: about 20 new parts (202D9xx, 222D9xx, 222A1xx, 202K short-body, 204W511, 301A028, 322A, 342A side breakouts, 462A) with dimensions from the TE catalog","Boots listed by series number, then letter, then size code, with a family heading and a Sold by column","Part pickers list boots in the same order"];
+const APP_BUILD = 125;
+const APP_NOTES = ["Clean Top View redrawn like a drawing sheet: side-view connectors, boots shown, swoop bends, dimensions beside the runs","Rule checker only re-flags the item you changed, your approvals stay","Labels tab: Enter jumps to the next label"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13897,6 +14020,14 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'f' || e.key === 'F') fit();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Tab' && e.target.dataset && e.target.dataset.lb) { /* native tab order moves to the next length field */ } });
+/* Labels tab: Enter in a label text box saves it and jumps to the next label's box (Shift+Enter goes up). The table can redraw on save, so the next box is found again by its connector id afterwards. */
+document.addEventListener('keydown', e => {
+  const t = e.target; if (e.key !== 'Enter' || e.isComposing || !t || !t.dataset || !t.dataset.lt) return;
+  const all = [...document.querySelectorAll('input[data-lt]')], i = all.indexOf(t), nx = all[i + (e.shiftKey ? -1 : 1)];
+  e.preventDefault(); if (!nx) { t.blur(); return; }
+  const id = nx.dataset.lt; t.blur();
+  setTimeout(() => { const el = document.querySelector('input[data-lt="' + id + '"]'); if (el) { el.focus(); el.select(); el.scrollIntoView({ block: 'nearest' }); } }, 0);
+});
 
 document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('.htab.on'); if (t && !e.target.closest('.tx')) hinfoDlg(false); });
 document.addEventListener('contextmenu', e => { const t = e.target.closest && e.target.closest('.htab'); if (t) { e.preventDefault(); if (!t.classList.contains('on')) { switchHarness(t.dataset.id); } setTimeout(() => tabMenu(document.querySelector('.htab.on')), 0); } });
@@ -13930,6 +14061,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
+window.__hb.rc = { split: () => { const r = reviewSplit(); return { open: r.open.map(c => ({ key: c.key, msg: c.msg, sev: c.sev, changed: !!c.changed })), done: r.done.length }; }, ackAll: () => { const r = reviewSplit(); ckSetAck(r.open.filter(c => c.key), 'ok'); }, run: f => commit(() => f(doc)) };
 window.__hb.boots = { parts: () => tbParts(), cmp: (a, b) => tbCmp(a, b), key: pn => tbKey(pn), dlg: () => bootDlg(), sizes: () => tbSizesDlg(), cands: (shape) => { const c = tbCandidates(doc, R, doc.nodes[0] || { id: 'x' }, shape); return c.list.length; } };
 window.__hb.pj = { addBundle: (a, b) => addBundle(a, b), selBundleTest: id => { S.sel = { type: 'bundle', id }; render(); const b = doc.bundles.find(x => x.id === id), g = $('.bcall'); if (!g) return null; const t = g.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/), r = g.querySelector('.bg'); return { x: +t[1], y: +t[2], w: +r.getAttribute('width'), h: +r.getAttribute('height'), pts: bundlePts(b).map(q => ({ x: q.x, y: q.y })), lp: lblPt(b) }; }, cardPos: n => ({ r: layRect(n), y: tblY(n), side: tblSide(n) }), layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>

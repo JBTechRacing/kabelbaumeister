@@ -1,14 +1,24 @@
 {
- "build": 124,
+ "build": 125,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Heat-shrink boots recompiled from ProWire and MilSpecWiring: about 20 new parts (202D9xx, 222D9xx, 222A1xx, 202K short-body, 204W511, 301A028, 322A, 342A side breakouts, 462A) with dimensions from the TE catalog",
-  "Boots listed by series number, then letter, then size code, with a family heading and a Sold by column",
-  "Part pickers list boots in the same order"
+  "Clean Top View redrawn like a drawing sheet: side-view connectors, boots shown, swoop bends, dimensions beside the runs",
+  "Rule checker only re-flags the item you changed, your approvals stay",
+  "Labels tab: Enter jumps to the next label"
  ],
  "history": [
+  {
+   "build": 125,
+   "date": "2026-12-19",
+   "notes": [
+    "Clean Top View redrawn like a drawing sheet: side-view connectors, boots shown, swoop bends, dimensions beside the runs",
+    "Rule checker only re-flags the item you changed, your approvals stay",
+    "Labels tab: Enter jumps to the next label"
+   ],
+   "required": false
+  },
   {
    "build": 124,
    "date": "2026-12-19",

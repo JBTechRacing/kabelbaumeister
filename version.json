@@ -1,50 +1,17 @@
 {
- "build": 126,
+ "build": 127,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Clean Top View: zoom buttons, Ctrl+wheel and drag to pan",
-  "Names, dimensions and boot numbers no longer sit under connector pictures; runs avoid other connectors"
+  "Clean Top View rebuilt: crossing-free trunk-and-branch layout, black molded boots (T/Y/R/S) drawn to the real branch direction, boot part numbers placed clear of runs, cleaner connector symbols"
  ],
  "history": [
   {
-   "build": 126,
+   "build": 127,
    "date": "2026-12-19",
    "notes": [
-    "Clean Top View: zoom buttons, Ctrl+wheel and drag to pan",
-    "Names, dimensions and boot numbers no longer sit under connector pictures; runs avoid other connectors"
-   ],
-   "required": false
-  },
-  {
-   "build": 125,
-   "date": "2026-12-19",
-   "notes": [
-    "Clean Top View redrawn like a drawing sheet: side-view connectors, boots shown, swoop bends, dimensions beside the runs",
-    "Rule checker only re-flags the item you changed, your approvals stay",
-    "Labels tab: Enter jumps to the next label"
-   ],
-   "required": false
-  },
-  {
-   "build": 124,
-   "date": "2026-12-19",
-   "notes": [
-    "Heat-shrink boots recompiled from ProWire and MilSpecWiring: about 20 new parts (202D9xx, 222D9xx, 222A1xx, 202K short-body, 204W511, 301A028, 322A, 342A side breakouts, 462A) with dimensions from the TE catalog",
-    "Boots listed by series number, then letter, then size code, with a family heading and a Sold by column",
-    "Part pickers list boots in the same order"
-   ],
-   "required": false
-  },
-  {
-   "build": 123,
-   "date": "2026-12-19",
-   "notes": [
-    "Updates: the download now retries by itself, and an Update now button appears if it ever stalls",
-    "Branch callout stays clear of the branch and its handles",
-    "Pin functions hidden on the sheet's connection tables by default (View, Pin functions turns them on)",
-    "Add to sheet: the parts list keeps a readable height"
+    "Clean Top View rebuilt: crossing-free trunk-and-branch layout, black molded boots (T/Y/R/S) drawn to the real branch direction, boot part numbers placed clear of runs, cleaner connector symbols"
    ],
    "required": false
   }

@@ -1,19 +1,17 @@
 {
- "build": 119,
+ "build": 120,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Bump pins can remove a pin that is not on the insert (like l) and shift the other wires so every wire sits on a real pin, in one step",
-  "Bump pins picks the direction that has room, lists the free pins, and offers the other way when one way is full"
+  "Placing or moving branches no longer swings a connector's connection card and connector view to the other side. The side is chosen once and kept"
  ],
  "history": [
   {
-   "build": 119,
+   "build": 120,
    "date": "2026-12-19",
    "notes": [
-    "Bump pins can remove a pin that is not on the insert (like l) and shift the other wires so every wire sits on a real pin, in one step",
-    "Bump pins picks the direction that has room, lists the free pins, and offers the other way when one way is full"
+    "Placing or moving branches no longer swings a connector's connection card and connector view to the other side. The side is chosen once and kept"
    ],
    "required": false
   }

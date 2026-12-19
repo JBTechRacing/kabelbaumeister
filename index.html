@@ -9580,7 +9580,7 @@ function save(noStamp) {
 }
 function toast(text, bad) { S.msg = { text, bad }; clearTimeout(msgTimer); msgTimer = setTimeout(() => { S.msg = null; renderTitle(); }, 6000); renderTitle(); }
 const snap = () => JSON.stringify(doc);
-function commit(fn) { S.hist.push(snap()); if (S.hist.length > 150) S.hist.shift(); S.fut = []; fn(); S.dirty = true; changed(); }
+function commit(fn) { freezeSides(); S.hist.push(snap()); if (S.hist.length > 150) S.hist.shift(); S.fut = []; fn(); S.dirty = true; changed(); }
 function changed() { normalizeCables(doc, ccols); recompute(); fixSel(); save(); render(); }
 function fixSel() {
   if (S.sel && !(S.sel.type === 'node' ? nodeById(doc, S.sel.id) : bundleById(doc, S.sel.id))) S.sel = null;
@@ -9706,7 +9706,9 @@ function layoutOf0(n) {
 }
 /* Pin layout card beside the connector. Pins live on the card, so it is shown for every connector unless hidden. */
 function layVisible(n) { if (n.kind !== 'connector' || tmIs(n) || n.lay === false || doc.settings.showLay === false || !pinList(n).length) return false; return true; }
-function tblSide(n) { const b0 = doc.bundles.find(b => b.a === n.id || b.b === n.id); if (!b0) return 1; const o = adjPt(b0, n.id); return o.x > n.x + 4 ? -1 : 1; }
+/* The side of the connector that its cards sit on is chosen once, then kept, so placing or moving branches never swings the cards to the other side (n.cs, set by freezeSides). */
+function freezeSides() { try { (doc.nodes || []).forEach(n => { if (n.kind === 'connector' && n.cs !== 1 && n.cs !== -1) n.cs = tblSide(n); }); } catch (e) { } }
+function tblSide(n) { if (n.cs === 1 || n.cs === -1) return n.cs; const b0 = doc.bundles.find(b => b.a === n.id || b.b === n.id); if (!b0) return 1; const o = adjPt(b0, n.id); return o.x > n.x + 4 ? -1 : 1; }
 /* Cards can be dragged away from the connector: n.lo (pin layout card) and n.to (connection table) are offsets from the default spot. */
 function layOff(n) { return n.lo || { dx: 0, dy: 0 }; }
 function tblOff(n) { return n.to || { dx: 0, dy: 0 }; }
@@ -12032,8 +12034,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 119;
-const APP_NOTES = ["Bump pins can remove a pin that is not on the insert (like l) and shift the other wires so every wire sits on a real pin, in one step","Bump pins picks the direction that has room, lists the free pins, and offers the other way when one way is full"];
+const APP_BUILD = 120;
+const APP_NOTES = ["Placing or moving branches no longer swings a connector's connection card and connector view to the other side. The side is chosen once and kept"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13388,7 +13390,7 @@ function devAdd() {
 let drag = null;
 function hitInfo(t) { return { grip: t.closest && t.closest('[data-grip]'), tbl: t.closest && t.closest('[data-tbl]'), lay: t.closest && t.closest('[data-lay]'), xs: t.closest && t.closest('[data-xs]'), img: t.closest && t.closest('[data-img]'), pin: t.closest && t.closest('[data-pin]'), node: t.closest && t.closest('[data-node]'), bend: t.closest && t.closest('[data-bend]'), len: t.closest && t.closest('[data-len]'), bun: t.closest && t.closest('[data-bundle]'), dev: t.closest && t.closest('[data-dev]') }; }
 function canvasDown(e) {
-  if (e.button === 2) return; closeFloat(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (e.button === 2) return; freezeSides(); closeFloat(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (S.pop) { S.pop = null; renderPop(); }
   const h = hitInfo(e.target), p = toWorld(e);
   if (S.tool === 'connector') { libDialog('add', p, null, 'conn'); return; }
@@ -13823,7 +13825,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
-window.__hb.pj = { layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
+window.__hb.pj = { addBundle: (a, b) => addBundle(a, b), cardPos: n => ({ r: layRect(n), y: tblY(n), side: tblSide(n) }), layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>
 
 </body></html>

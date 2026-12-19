@@ -1,21 +1,21 @@
 {
- "build": 121,
+ "build": 122,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Pin functions no longer crowd the connection tables on the sheet",
-  "New Pin functions button (View) turns them on again",
-  "Add to sheet: the parts list keeps a readable height instead of shrinking to one row"
+  "Branch callout moves clear of the branch, its handles and its length label so it never covers your grab point",
+  "Pin functions hidden on the sheet's connection tables by default, new Pin functions button in View",
+  "Add to sheet: the parts list keeps a readable height"
  ],
  "history": [
   {
-   "build": 121,
+   "build": 122,
    "date": "2026-12-19",
    "notes": [
-    "Pin functions no longer crowd the connection tables on the sheet",
-    "New Pin functions button (View) turns them on again",
-    "Add to sheet: the parts list keeps a readable height instead of shrinking to one row"
+    "Branch callout moves clear of the branch, its handles and its length label so it never covers your grab point",
+    "Pin functions hidden on the sheet's connection tables by default, new Pin functions button in View",
+    "Add to sheet: the parts list keeps a readable height"
    ],
    "required": false
   }

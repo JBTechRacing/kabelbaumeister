@@ -10706,8 +10706,22 @@ function branchCallout(b) {
   const more = ws.length - rows.length, title = `${nm(b.a)} to ${nm(b.b)}: ${ws.length} connection${ws.length === 1 ? '' : 's'}`;
   const tw = Math.min(520, Math.max(title.length * 6.4, ...rows.map(r => r.t.length * 5.8 + 30)) + 16), th = 22 + rows.length * 15 + (more > 0 ? 15 : 0) + 6;
   const pts = bundlePts(b), mid = pts.length ? pts[Math.floor(pts.length / 2)] : { x: 0, y: 0 };
-  const mp = lblPt(b); let x = (mp ? mp.x : mid.x) + 16, y = (mp ? mp.y : mid.y) + 16;
-  x = Math.max(20, Math.min(SHEET.w - tw - 20, x)); y = Math.max(20, Math.min(SHEET.h - th - 20, y));
+  const mp = lblPt(b) || mid;
+  /* the callout must never sit on the branch itself, its bend handles or its length label: those are what the person grabs next.
+     Try spots around the label, nearest first, and take the first one that is clear of the branch line (sampled) and the handles. */
+  const keep = []; for (let i = 0; i + 1 < pts.length; i++) { const A = pts[i], B = pts[i + 1], k = Math.max(1, Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) / 10)); for (let j = 0; j <= k; j++) keep.push({ x: A.x + (B.x - A.x) * j / k, y: A.y + (B.y - A.y) * j / k }); }
+  keep.push({ x: mp.x - 30, y: mp.y }, { x: mp.x, y: mp.y }, { x: mp.x + 30, y: mp.y });
+  const clamp = (x, y) => [Math.max(20, Math.min(SHEET.w - tw - 20, x)), Math.max(20, Math.min(SHEET.h - th - 20, y))];
+  const clear = (x, y) => !keep.some(q => q.x > x - 22 && q.x < x + tw + 22 && q.y > y - 22 && q.y < y + th + 22);
+  let x = mp.x + 16, y = mp.y + 16, found = false;
+  for (const d of [34, 60, 100, 150, 220, 320]) {
+    for (const [ux, uy] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const cx = ux > 0 ? mp.x + d : ux < 0 ? mp.x - d - tw : mp.x - tw / 2, cy = uy > 0 ? mp.y + d : uy < 0 ? mp.y - d - th : mp.y - th / 2, [px, py] = clamp(cx, cy);
+      if (clear(px, py)) { x = px; y = py; found = true; break; }
+    }
+    if (found) break;
+  }
+  if (!found) [x, y] = clamp(x, y);
   let g = `<g class="bcall" transform="translate(${x} ${y})" pointer-events="none"><rect class="bg" width="${tw}" height="${th}" rx="4"/><text class="ttl" x="8" y="15">${esc(title)}</text>`;
   rows.forEach((r, i) => {
     const [bc, tc] = split(r.w.color), yy = 22 + i * 15;
@@ -12035,8 +12049,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 121;
-const APP_NOTES = ["Pin functions no longer crowd the connection tables on the sheet","New Pin functions button (View) turns them on again","Add to sheet: the parts list keeps a readable height instead of shrinking to one row"];
+const APP_BUILD = 122;
+const APP_NOTES = ["Branch callout moves clear of the branch, its handles and its length label so it never covers your grab point","Pin functions hidden on the sheet's connection tables by default, new Pin functions button in View","Add to sheet: the parts list keeps a readable height"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13827,7 +13841,7 @@ try {
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { }
 window.__hb = { libpStartup0: 0, fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
-window.__hb.pj = { addBundle: (a, b) => addBundle(a, b), cardPos: n => ({ r: layRect(n), y: tblY(n), side: tblSide(n) }), layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
+window.__hb.pj = { addBundle: (a, b) => addBundle(a, b), selBundleTest: id => { S.sel = { type: 'bundle', id }; render(); const b = doc.bundles.find(x => x.id === id), g = $('.bcall'); if (!g) return null; const t = g.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/), r = g.querySelector('.bg'); return { x: +t[1], y: +t[2], w: +r.getAttribute('width'), h: +r.getAttribute('height'), pts: bundlePts(b).map(q => ({ x: q.x, y: q.y })), lp: lblPt(b) }; }, cardPos: n => ({ r: layRect(n), y: tblY(n), side: tblSide(n) }), layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>
 
 </body></html>

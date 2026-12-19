@@ -1,17 +1,21 @@
 {
- "build": 120,
+ "build": 121,
  "released": "2026-12-19",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Placing or moving branches no longer swings a connector's connection card and connector view to the other side. The side is chosen once and kept"
+  "Pin functions no longer crowd the connection tables on the sheet",
+  "New Pin functions button (View) turns them on again",
+  "Add to sheet: the parts list keeps a readable height instead of shrinking to one row"
  ],
  "history": [
   {
-   "build": 120,
+   "build": 121,
    "date": "2026-12-19",
    "notes": [
-    "Placing or moving branches no longer swings a connector's connection card and connector view to the other side. The side is chosen once and kept"
+    "Pin functions no longer crowd the connection tables on the sheet",
+    "New Pin functions button (View) turns them on again",
+    "Add to sheet: the parts list keeps a readable height instead of shrinking to one row"
    ],
    "required": false
   }

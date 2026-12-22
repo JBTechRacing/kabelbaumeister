@@ -1,17 +1,17 @@
 {
- "build": 127,
- "released": "2026-12-19",
+ "build": 128,
+ "released": "2026-12-22",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Clean Top View rebuilt: crossing-free trunk-and-branch layout, black molded boots (T/Y/R/S) drawn to the real branch direction, boot part numbers placed clear of runs, cleaner connector symbols"
+  "Clean Top View keeps the layout of the Top Level sheet again (new boots and connector shapes kept); runs that must cross are drawn with a line break; Auto-arrange tick box for the tidy re-layout"
  ],
  "history": [
   {
-   "build": 127,
-   "date": "2026-12-19",
+   "build": 128,
+   "date": "2026-12-22",
    "notes": [
-    "Clean Top View rebuilt: crossing-free trunk-and-branch layout, black molded boots (T/Y/R/S) drawn to the real branch direction, boot part numbers placed clear of runs, cleaner connector symbols"
+    "Clean Top View keeps the layout of the Top Level sheet again (new boots and connector shapes kept); runs that must cross are drawn with a line break; Auto-arrange tick box for the tidy re-layout"
    ],
    "required": false
   }

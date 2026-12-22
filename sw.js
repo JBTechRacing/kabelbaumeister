@@ -1,7 +1,7 @@
-/* KabelbauMeister service worker (build 127)
+/* KabelbauMeister service worker (build 128)
    Keeps the app working offline and installs updates only when the user presses "Install and restart".
    A new copy of this file is downloaded in the background; it waits (no skipWaiting on install) until the page asks. */
-const BUILD = 127;
+const BUILD = 128;
 const CACHE = 'kbm-shell-' + BUILD;
 const EXTRA = ['./manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 

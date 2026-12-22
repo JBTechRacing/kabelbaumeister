@@ -6630,7 +6630,7 @@ function pdfExport(opt) {
     }
     /* clean top view */
     if (want.has('tv')) {
-      const tv = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace });
+      const tv = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace, layout: S.tvAuto ? 'auto' : 'keep' });
       if (tv.count) { host.innerHTML = tv.svg; const sv = host.firstElementChild, vb = sv.viewBox.baseVal, port = vb.height > vb.width * 1.05, pg = newPage('Clean top view', port), pw = port ? PH : PW, ph = port ? PW : PH;
         pdfDrawSvg(pg, sv, { x: M, y: TOP - 6, w: pw - 2 * M, h: ph - M - 16 - (TOP - 6) }, { x: vb.x, y: vb.y, w: vb.width, h: vb.height }); }
     }
@@ -7553,12 +7553,13 @@ function ccAct(a, el) {
     case 'ccpdf': pdfSave({ size: (S.pdfOpt && S.pdfOpt.size) || 'letter', sections: ['cc'], lengths: true }, '_connection-cards'); return true;
     case 'showcc': S.page = null; S.sheet = 'cc'; render(); return true;
     case 'tvpdf': pdfSave({ size: (S.pdfOpt && S.pdfOpt.size) || 'letter', sections: ['tv'], lengths: true }, '_top-view'); return true;
-    case 'tvsvg': { const r = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace }); if (r.count) saveFile(libFileName(doc.name + '_top-view', '.svg'), new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml').then(ok => toast(ok ? 'Picture saved.' : 'The picture was not saved.', !ok)); return true; }
+    case 'tvsvg': { const r = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace, layout: S.tvAuto ? 'auto' : 'keep' }); if (r.count) saveFile(libFileName(doc.name + '_top-view', '.svg'), new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml').then(ok => toast(ok ? 'Picture saved.' : 'The picture was not saved.', !ok)); return true; }
     case 'tvpn': S.tvPn = !!el.checked; render(); return true;
     case 'tvzi': tvZoom(1.35); return true;
     case 'tvzo': tvZoom(1 / 1.35); return true;
     case 'tvzf': S.tvZ = 1; tvZoom(1, true); return true;
     case 'tvface': S.tvFace = !!el.checked; render(); return true;
+    case 'tvauto': S.tvAuto = !!el.checked; render(); return true;
   }
   return false;
 }
@@ -10848,7 +10849,7 @@ function tvBuild(d, r, o) {
   const tvEnv = { pins: n => { try { return pinList(n).length; } catch (e) { return 0; } },
     symSize: (n, dr) => { const g = geom(n), sil = g.sil || { t: 'rect', w: 48, h: 36 }, pf = o.face ? null : tvProfile(n, dr, pinList(n).length, sil, boots.get(n.id)), dd = pf ? pf.dr : dr, horiz = Math.abs(dd.x) > Math.abs(dd.y); let bw = pf ? pf.bw : sil.w, bh = pf ? pf.bh : sil.h; if (!pf && sil.t !== 'circle' && horiz !== (bw < bh)) { const q = bw; bw = bh; bh = q; } if (!pf && sil.t !== 'circle') { bw = Math.max(bw, 26); bh = Math.max(bh, 26); } if (!pf && sil.t === 'circle') bh = bw; const bt0 = boots.get(n.id); if (pf && bt0 && bt0.shape === 'R' && (((+bt0.rot || 0) % 360 + 360) % 360 === 90 || ((+bt0.rot || 0) % 360 + 360) % 360 === 270)) { if (horiz) bh = Math.max(bh, bh * 2 - 44); else bw = Math.max(bw, bw * 2 - 44); } return { bw, bh }; },
     lines: n => { const bti = boots.get(n.id); return [lab(n), pgTrim(n.devName || (n.alias && n.alias !== n.name ? n.name : ''), 26), o.pn === false ? '' : (n.pn || ''), bti && bti.pn ? 'Boot ' + bti.pn : ''].filter(Boolean); } };
-  let NL = null; try { NL = tvLayout(d, bundles, per, boots, o, tvEnv); } catch (e) { NL = null; if (typeof console !== 'undefined') console.warn('top view layout fell back', e); }
+  let NL = null; try { if (o.layout === 'auto') NL = tvLayout(d, bundles, per, boots, o, tvEnv); } catch (e) { NL = null; if (typeof console !== 'undefined') console.warn('top view layout fell back', e); }
   if (NL) { NL.pos.forEach((q, id) => pos.set(id, q)); NL.paths.forEach((p, id) => paths.set(id, p)); NL.toward.forEach((q, id) => toward.set(id, q)); }
   tvBuild.last = NL;
   const leafSq = new Map(d.nodes.filter(n => n.kind === 'connector' && deg(n.id) === 1).map(n => [n.id, pos.get(n.id)]));
@@ -10913,6 +10914,22 @@ function tvBuild(d, r, o) {
       if (hz) { lens += t(tx, ty + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(mx - tw / 2, my - 8, tw, 16); grow(A.x, Math.min(A.y, a1y) - 2, Math.abs(B2.x - A.x), 18); obst.push({ x0: mx - tw / 2, y0: my - 8, x1: mx + tw / 2, y1: my + 8 }); }
       else { lens += bl >= tw + 20 ? `<rect x="${roundTo(mx - tw / 2, 1)}" y="${roundTo(my - 7, 1)}" width="${roundTo(tw, 1)}" height="14" fill="#fff"/>` : ''; lens += t(bl >= tw + 20 ? mx : mx + tw / 2 - 2, my + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(mx - tw / 2, my - 8, tw + 8, 16); obst.push({ x0: mx - tw / 2, y0: my - 8, x1: mx + tw / 2 + 8, y1: my + 8 }); }
     }  });
+  /* where one run has to cross another, the thinner run carries straight on and the thicker one is broken around it (the line-break convention of a drawing sheet) */
+  { const wOf = b => { const n = (per.get(b.id) || []).length; return n ? Math.max(1.6, Math.min(8, 1.6 + 1.3 * Math.sqrt(n))) : 1.6; };
+    const sg = []; bundles.forEach(b => { const pq = paths.get(b.id); if (!pq) return; for (let i = 1; i < pq.pts.length; i++) sg.push({ b, w: wOf(b), a: pq.pts[i - 1], c: pq.pts[i] }); });
+    const seen = new Set(), M = 9;
+    for (let i = 0; i < sg.length; i++) for (let j = i + 1; j < sg.length; j++) {
+      const A = sg[i], B2 = sg[j]; if (A.b === B2.b) continue;
+      const ah = Math.abs(A.a.y - A.c.y) < 0.5, bh = Math.abs(B2.a.y - B2.c.y) < 0.5, av = Math.abs(A.a.x - A.c.x) < 0.5, bv = Math.abs(B2.a.x - B2.c.x) < 0.5;
+      let H, V; if (ah && bv) { H = A; V = B2; } else if (av && bh) { H = B2; V = A; } else continue;
+      const x = V.a.x, y = H.a.y;
+      if (!(x > Math.min(H.a.x, H.c.x) + M && x < Math.max(H.a.x, H.c.x) - M && y > Math.min(V.a.y, V.c.y) + M && y < Math.max(V.a.y, V.c.y) - M)) continue;
+      const key = Math.round(x) + ',' + Math.round(y); if (seen.has(key)) continue; seen.add(key);
+      /* the thinner run stays whole; on equal thickness the vertical one stays */
+      const keepV = V.w <= H.w, T = keepV ? V : H, K = keepV ? H : V, wt = T.w, wk = K.w;
+      if (keepV) lines += `<rect x="${roundTo(x - wt / 2 - 1.75, 1)}" y="${roundTo(y - wk / 2 - 1, 1)}" width="${roundTo(wt + 3.5, 1)}" height="${roundTo(wk + 2, 1)}" fill="#fff"/><rect x="${roundTo(x - wt / 2, 1)}" y="${roundTo(y - wk / 2 - 2, 1)}" width="${roundTo(wt, 1)}" height="${roundTo(wk + 4, 1)}" fill="#111"/>`;
+      else lines += `<rect x="${roundTo(x - wk / 2 - 1, 1)}" y="${roundTo(y - wt / 2 - 1.75, 1)}" width="${roundTo(wk + 2, 1)}" height="${roundTo(wt + 3.5, 1)}" fill="#fff"/><rect x="${roundTo(x - wk / 2 - 2, 1)}" y="${roundTo(y - wt / 2, 1)}" width="${roundTo(wk + 4, 1)}" height="${roundTo(wt, 1)}" fill="#111"/>`;
+    } }
   /* connection points */
   const dirOf = n => toward.get(n.id) || { x: 0, y: 1 };
   const hexP = (x, y, k) => `M${roundTo(x - 7.5 * k, 1)} ${roundTo(y - 13 * k, 1)}H${roundTo(x + 7.5 * k, 1)}L${roundTo(x + 15 * k, 1)} ${roundTo(y, 1)} ${roundTo(x + 7.5 * k, 1)} ${roundTo(y + 13 * k, 1)}H${roundTo(x - 7.5 * k, 1)}L${roundTo(x - 15 * k, 1)} ${roundTo(y, 1)}z`;
@@ -11016,7 +11033,7 @@ document.addEventListener('wheel', e => { const w = e.target && e.target.closest
   document.addEventListener('mousemove', e => { if (!dg) return; dg.w.scrollLeft = dg.l - (e.clientX - dg.x); dg.w.scrollTop = dg.t - (e.clientY - dg.y); });
   document.addEventListener('mouseup', () => { if (dg) { dg.w.style.cursor = (S.tvZ || 1) > 1.001 ? 'grab' : ''; dg = null; } }); }
 function tvSheetHtml() {
-  const r = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace }), bar = `<div class="tbar"><b>Clean Top View</b><span class="hint">A tidy outline drawing of the top level layout for printing: plain connector symbols, branch lengths, title block. It follows the positions on the Top Level sheet, so move parts there.</span><span class="sp"></span><label class="chk"><input type="checkbox" data-act="tvpn" ${S.tvPn !== false ? 'checked' : ''}> Part numbers</label><label class="chk"><input type="checkbox" data-act="tvface" ${S.tvFace ? 'checked' : ''}> Face view</label><span class="tvz"><button class="btn sm" data-act="tvzo" title="Zoom out">−</button><span id="tvzl" style="min-width:42px;text-align:center;display:inline-block">${Math.round((S.tvZ || 1) * 100)}%</span><button class="btn sm" data-act="tvzi" title="Zoom in (or Ctrl + wheel)">+</button><button class="btn sm" data-act="tvzf" title="Fit the sheet">Fit</button></span><button class="btn sm primary" data-act="tvpdf">Save PDF</button><button class="btn sm" data-act="tvsvg">Save picture (SVG)</button><button class="btn sm" onclick="window.print()">Print</button></div>`;
+  const r = tvBuild(doc, R, { pn: S.tvPn !== false, face: !!S.tvFace, layout: S.tvAuto ? 'auto' : 'keep' }), bar = `<div class="tbar"><b>Clean Top View</b><span class="hint">A tidy outline drawing of the top level layout for printing: plain connector symbols, branch lengths, title block. It keeps the layout of the Top Level sheet, so move parts there (or tick Auto-arrange to let the program space them).</span><span class="sp"></span><label class="chk"><input type="checkbox" data-act="tvpn" ${S.tvPn !== false ? 'checked' : ''}> Part numbers</label><label class="chk"><input type="checkbox" data-act="tvface" ${S.tvFace ? 'checked' : ''}> Face view</label><label class="chk" title="Off: the drawing keeps the layout of the Top Level sheet. On: the program re-arranges the parts so no run crosses another."><input type="checkbox" data-act="tvauto" ${S.tvAuto ? 'checked' : ''}> Auto-arrange</label><span class="tvz"><button class="btn sm" data-act="tvzo" title="Zoom out">−</button><span id="tvzl" style="min-width:42px;text-align:center;display:inline-block">${Math.round((S.tvZ || 1) * 100)}%</span><button class="btn sm" data-act="tvzi" title="Zoom in (or Ctrl + wheel)">+</button><button class="btn sm" data-act="tvzf" title="Fit the sheet">Fit</button></span><button class="btn sm primary" data-act="tvpdf">Save PDF</button><button class="btn sm" data-act="tvsvg">Save picture (SVG)</button><button class="btn sm" onclick="window.print()">Print</button></div>`;
   if (!r.count) return bar + '<p class="hint" style="padding:14px">Add connectors and branches on the Top Level sheet and the drawing appears here.</p>';
   return bar + `<div class="tvwrap" style="padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;margin:8px 12px;overflow:auto;max-height:80vh;${(S.tvZ || 1) > 1.001 ? 'cursor:grab' : ''}">${r.svg.replace('<svg ', `<svg style="width:${(S.tvZ || 1) * 100}%;height:auto;max-height:${(S.tvZ || 1) > 1.001 ? 'none' : '78vh'};display:block" `)}</div>`;
 }
@@ -12461,8 +12478,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 127;
-const APP_NOTES = ["Clean Top View rebuilt: crossing-free trunk-and-branch layout, black molded boots (T/Y/R/S) drawn to the real branch direction, boot part numbers placed clear of runs, cleaner connector symbols"];
+const APP_BUILD = 128;
+const APP_NOTES = ["Clean Top View keeps the layout of the Top Level sheet again (new boots and connector shapes kept); runs that must cross are drawn with a line break; Auto-arrange tick box for the tidy re-layout"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';

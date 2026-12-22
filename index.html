@@ -10835,6 +10835,66 @@ function tvLayout(d, bundles, per, boots, o, env) {
   return { pos, paths, toward, side: sideDir };
 }
 
+/* Clean top view, same arrangement as the Top Level sheet: every part stays where it is on Top Level (scaled to fit the drawing), every run follows its Top Level line and bend points, drawn with rounded corners. Connectors get a short straight stub so they point the way the run enters. Nothing is moved, so nothing new can cross. */
+function tvKeep(d, bundles, per, boots, o, env) {
+  const N = new Map(d.nodes.map(n => [n.id, n])), adj = new Map();
+  bundles.forEach(b => [b.a, b.b].forEach(id => { if (!adj.has(id)) adj.set(id, []); adj.get(id).push(b); }));
+  if (!adj.size) return null;
+  const deg = id => (adj.get(id) || []).length, nrm = (p, q) => { const dx = p.x - q.x, dy = p.y - q.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
+  const raw = new Map(); bundles.forEach(b => { const a = N.get(b.a), c = N.get(b.b); raw.set(b.id, [{ x: a.x || 0, y: a.y || 0 }].concat(bendsOf(b).map(q => ({ x: +q.x || 0, y: +q.y || 0 })), [{ x: c.x || 0, y: c.y || 0 }])); });
+  const cut = (a, b, c, e) => { const f = (p, q, r) => (r.y - p.y) * (q.x - p.x) - (q.y - p.y) * (r.x - p.x); return f(a, b, c) * f(a, b, e) < -1e-6 && f(c, e, a) * f(c, e, b) < -1e-6; };
+  const inBox = (a, b, bx) => { const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y); return !(x1 < bx.x0 || x0 > bx.x1 || y1 < bx.y0 || y0 > bx.y1); };
+  const build = s => {
+    const pos = new Map(d.nodes.map(n => [n.id, { x: (n.x || 0) * s, y: (n.y || 0) * s }])), paths = new Map(), base = new Map();
+    /* a splice that sits on a part keeps a fixed gap beside it instead of shrinking with the drawing */
+    d.nodes.forEach(n => { const h = n.kind === 'splice' && n.host && N.get(n.host); if (!h) return; const ox = (n.x || 0) - (h.x || 0), oy = (n.y || 0) - (h.y || 0), l = Math.hypot(ox, oy) || 1, k = Math.max(70, Math.min(140, l * s)) / l, hp = pos.get(h.id); pos.set(n.id, { x: hp.x + ox * k, y: hp.y + oy * k }); });
+    bundles.forEach(b => { const p = raw.get(b.id).map(q => ({ x: q.x * s, y: q.y * s })); for (let i = p.length - 2; i > 0; i--) if (Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y) < 2) p.splice(i, 1); base.set(b.id, p); });
+    const boxes = d.nodes.filter(n => n.kind === 'connector' && adj.has(n.id)).map(n => { const q = pos.get(n.id); return { id: n.id, x0: q.x - 30, x1: q.x + 30, y0: q.y - 30, y1: q.y + 30 }; });
+    bundles.forEach(b => {
+      const p = base.get(b.id);
+      [0, 1].forEach(end => {
+        const nid = end ? b.b : b.a, n = N.get(nid); if (!n || n.kind !== 'connector') return;
+        const L = p.length, ci = end ? L - 1 : 0, pi = end ? L - 2 : 1, C = p[ci], P = p[pi], dx = P.x - C.x, dy = P.y - C.y, len = Math.hypot(dx, dy); if (len < 1) return;
+        const dom = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        /* the stub is square to the connector; try the leading axis first, then the other, and keep the one that runs clear of other parts and runs */
+        const tryAx = ax => { const perp = Math.abs(ax === 'x' ? dy : dx), along = Math.abs(ax === 'x' ? dx : dy); if (perp < 3) return { cost: 0, S: null, ax, perp, along }; if (along < 30) return { cost: 99, S: null, ax, perp, along };
+          const sl = Math.max(34, Math.min(90, along * 0.5)), S = ax === 'x' ? { x: C.x + Math.sign(dx) * sl, y: C.y } : { x: C.x, y: C.y + Math.sign(dy) * sl };
+          let cost = 0; const segs = [[C, S], [S, P]]; segs.forEach(([u, v]) => { boxes.forEach(bx => { if (bx.id !== nid && inBox(u, v, { x0: bx.x0, x1: bx.x1, y0: bx.y0, y1: bx.y1 })) cost += 2; }); bundles.forEach(b2 => { if (b2.id === b.id) return; const q = base.get(b2.id); for (let k = 1; k < q.length; k++) if (cut(u, v, q[k - 1], q[k])) cost++; }); });
+          return { cost, S, ax, perp, along }; };
+        const A1 = tryAx(dom), A2 = tryAx(dom === 'x' ? 'y' : 'x'), pick = A2.cost + 0.5 < A1.cost ? A2 : A1;
+        if (pick.perp < 3) return;
+        if (pick.perp < 26 && deg(nid) === 1 && L === 2) { const pp = pos.get(nid); if (pick.ax === 'x') pp.y = P.y; else pp.x = P.x; C.x = pp.x; C.y = pp.y; return; }
+        if (!pick.S) return;
+        if (end) p.splice(L - 1, 0, pick.S); else p.splice(1, 0, pick.S);
+      });
+      paths.set(b.id, { pts: p, from: b.a });
+    });
+    return { pos, paths };
+  };
+  const dirAt = (paths, n) => { const bq = (adj.get(n.id) || [])[0]; if (!bq) return { x: 1, y: 0 }; const pq = paths.get(bq.id).pts, atA = bq.a === n.id, p0 = atA ? pq[0] : pq[pq.length - 1], p1 = atA ? pq[1] : pq[pq.length - 2], v = nrm(p1, p0); return Math.abs(v.x) >= Math.abs(v.y) ? { x: Math.sign(v.x) || 1, y: 0 } : { x: 0, y: Math.sign(v.y) || 1 }; };
+  const rects = (r) => d.nodes.filter(n => n.kind === 'connector' && adj.has(n.id)).map(n => { const q = r.pos.get(n.id), dr = dirAt(r.paths, n), z = env.symSize(n, dr), ls = env.lines(n), tw = Math.max(0, ...ls.map(x => String(x).length)) * 6.2 + 10; return { id: n.id, x0: q.x - Math.max(z.bw, tw) / 2 - 4, x1: q.x + Math.max(z.bw, tw) / 2 + 4, y0: q.y - z.bh / 2 - 4, y1: q.y + z.bh / 2 + ls.length * 12 + 4 }; });
+  const segHit = (a, b, r) => { const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y); if (x1 < r.x0 || x0 > r.x1 || y1 < r.y0 || y0 > r.y1) return false; const side = (px, py) => (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x), cs = [side(r.x0, r.y0), side(r.x1, r.y0), side(r.x0, r.y1), side(r.x1, r.y1)]; return !(cs.every(v => v > 0) || cs.every(v => v < 0)); };
+  const bad = r => { const rc = rects(r); let c = 0; for (let i = 0; i < rc.length; i++) for (let j = i + 1; j < rc.length; j++) if (rc[i].x0 < rc[j].x1 && rc[i].x1 > rc[j].x0 && rc[i].y0 < rc[j].y1 && rc[i].y1 > rc[j].y0) c++;
+    bundles.forEach(b => { const pt = r.paths.get(b.id).pts; rc.forEach(q => { if (q.id === b.a || q.id === b.b) return; const sh = { x0: q.x0 + 8, x1: q.x1 - 8, y0: q.y0 + 8, y1: q.y1 - 8 }; for (let i = 1; i < pt.length; i++) if (segHit(pt[i - 1], pt[i], sh)) { c++; break; } }); }); return c; };
+  let best = null; for (let s = 0.3; s <= 2.5; s += 0.05) { const r = build(s), c = bad(r); r.s = s; r.bad = c; if (!best || c < best.bad) best = r; if (c === 0) { best = r; break; } }
+  const R = best, pos = R.pos, paths = R.paths;
+  const toward = new Map(), side = new Map(), seen = new Set(), via = new Map();
+  const big = bundles.slice().sort((p1, p2) => (per.get(p2.id) || []).length - (per.get(p1.id) || []).length)[0];
+  const rootOf = big ? (deg(big.a) === 1 ? big.a : deg(big.b) === 1 ? big.b : big.a) : null, starts = (rootOf ? [rootOf] : []).concat(d.nodes.map(n => n.id).filter(id => adj.has(id))), doneB = new Set();
+  const orient = (bq, from) => { const pt = paths.get(bq.id).pts; return bq.a === from ? pt : pt.slice().reverse(); };
+  starts.forEach(st => { if (seen.has(st) || !adj.has(st)) return; seen.add(st); const qu = [st];
+    while (qu.length) { const id = qu.shift();
+      (adj.get(id) || []).slice().sort((p1, p2) => (per.get(p2.id) || []).length - (per.get(p1.id) || []).length).forEach(bq => { if (doneB.has(bq.id)) return; doneB.add(bq.id);
+        const oid = bq.a === id ? bq.b : bq.a, pt = orient(bq, id), fresh = !seen.has(oid); if (fresh) { seen.add(oid); qu.push(oid); via.set(oid, bq.id); }
+        if (!toward.has(id)) toward.set(id, nrm(pt[1], pt[0])); if (!toward.has(oid)) toward.set(oid, nrm(pt[pt.length - 2], pt[pt.length - 1])); }); } });
+  d.nodes.forEach(n => { if (n.kind === 'connector' || !adj.has(n.id) || !toward.has(n.id)) return; const tv = toward.get(n.id), h = { x: -tv.x, y: -tv.y }; let bd = null, bs = 0.3;
+    (adj.get(n.id) || []).forEach(bq => { if (via.get(n.id) === bq.id) return; const pt = orient(bq, n.id), c = nrm(pt[1], pt[0]), cr = Math.abs(h.x * c.y - h.y * c.x); if (cr > bs) { bs = cr; bd = c; } }); if (bd) side.set(n.id, bd); });
+  /* crossings between runs (should stay at none) */
+  const sg = []; bundles.forEach(b => { const pt = paths.get(b.id).pts; for (let i = 1; i < pt.length; i++) sg.push({ id: b.id, a: pt[i - 1], c: pt[i] }); });
+  let cross = 0; const ccw = (a, b, c) => (c.y - a.y) * (b.x - a.x) - (b.y - a.y) * (c.x - a.x);
+  for (let i = 0; i < sg.length; i++) for (let j = i + 1; j < sg.length; j++) { const u = sg[i], v = sg[j]; if (u.id === v.id) continue; const d1 = ccw(u.a, u.c, v.a), d2 = ccw(u.a, u.c, v.c), d3 = ccw(v.a, v.c, u.a), d4 = ccw(v.a, v.c, u.c); if (d1 * d2 < -1e-6 && d3 * d4 < -1e-6) cross++; }
+  return { pos, paths, toward, side, scale: R.s, bad: R.bad, cross };
+}
 function tvBuild(d, r, o) {
   o = o || {}; try { layoutSplices(null); } catch (e) { /* positions stay as saved */ }
   const per = r && r.perBundle ? r.perBundle : new Map(), meta = d.meta || {}, X = esc, t = (x, y, s, a) => `<text x="${roundTo(x, 1)}" y="${roundTo(y, 1)}"${a && a.anchor ? ` text-anchor="${a.anchor}"` : ''} font-family="${TV_FONT}" font-size="${(a && a.size) || 11}"${a && a.bold ? ' font-weight="700"' : ''} fill="${(a && a.fill) || '#111'}" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${X(s)}</text>`;
@@ -10849,7 +10909,7 @@ function tvBuild(d, r, o) {
   const tvEnv = { pins: n => { try { return pinList(n).length; } catch (e) { return 0; } },
     symSize: (n, dr) => { const g = geom(n), sil = g.sil || { t: 'rect', w: 48, h: 36 }, pf = o.face ? null : tvProfile(n, dr, pinList(n).length, sil, boots.get(n.id)), dd = pf ? pf.dr : dr, horiz = Math.abs(dd.x) > Math.abs(dd.y); let bw = pf ? pf.bw : sil.w, bh = pf ? pf.bh : sil.h; if (!pf && sil.t !== 'circle' && horiz !== (bw < bh)) { const q = bw; bw = bh; bh = q; } if (!pf && sil.t !== 'circle') { bw = Math.max(bw, 26); bh = Math.max(bh, 26); } if (!pf && sil.t === 'circle') bh = bw; const bt0 = boots.get(n.id); if (pf && bt0 && bt0.shape === 'R' && (((+bt0.rot || 0) % 360 + 360) % 360 === 90 || ((+bt0.rot || 0) % 360 + 360) % 360 === 270)) { if (horiz) bh = Math.max(bh, bh * 2 - 44); else bw = Math.max(bw, bw * 2 - 44); } return { bw, bh }; },
     lines: n => { const bti = boots.get(n.id); return [lab(n), pgTrim(n.devName || (n.alias && n.alias !== n.name ? n.name : ''), 26), o.pn === false ? '' : (n.pn || ''), bti && bti.pn ? 'Boot ' + bti.pn : ''].filter(Boolean); } };
-  let NL = null; try { if (o.layout === 'auto') NL = tvLayout(d, bundles, per, boots, o, tvEnv); } catch (e) { NL = null; if (typeof console !== 'undefined') console.warn('top view layout fell back', e); }
+  let NL = null; try { NL = o.layout === 'auto' ? tvLayout(d, bundles, per, boots, o, tvEnv) : tvKeep(d, bundles, per, boots, o, tvEnv); } catch (e) { NL = null; if (typeof console !== 'undefined') console.warn('top view layout fell back', e, e && e.stack); }
   if (NL) { NL.pos.forEach((q, id) => pos.set(id, q)); NL.paths.forEach((p, id) => paths.set(id, p)); NL.toward.forEach((q, id) => toward.set(id, q)); }
   tvBuild.last = NL;
   const leafSq = new Map(d.nodes.filter(n => n.kind === 'connector' && deg(n.id) === 1).map(n => [n.id, pos.get(n.id)]));
@@ -10906,6 +10966,18 @@ function tvBuild(d, r, o) {
       let bi = 0, bl = -1; for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); if (l > bl) { bl = l; bi = i; } }
       const lastL = Math.hypot(p[p.length - 1].x - p[p.length - 2].x, p[p.length - 1].y - p[p.length - 2].y); if (p.length > 2 && lastL >= 40) { bi = p.length - 1; bl = lastL; }
       const A = p[bi - 1], B2 = p[bi], hz = Math.abs(B2.x - A.x) >= Math.abs(B2.y - A.y), tw = txt.length * 6.1 + 8, OF = 13, sd = hz ? -1 : 1;
+      const dxs = B2.x - A.x, dys = B2.y - A.y, ddg = Math.min(Math.abs(dxs), Math.abs(dys)) > 0.2 * Math.max(Math.abs(dxs), Math.abs(dys));
+      if (ddg) {
+        /* a slanted run: the dimension runs parallel to it, off to the upper side, with the figure level in a white gap */
+        const ul = Math.hypot(dxs, dys) || 1, ux = dxs / ul, uy = dys / ul; let nx = -uy, ny = ux; if (ny > 0 || (Math.abs(ny) < 1e-6 && nx > 0)) { nx = -nx; ny = -ny; }
+        const a1x = A.x + nx * OF, a1y = A.y + ny * OF, b1x = B2.x + nx * OF, b1y = B2.y + ny * OF, mx = (a1x + b1x) / 2, my = (a1y + b1y) / 2, th = 'stroke="#111" stroke-width="0.8"';
+        const room = bl >= tw + 24;
+        lens += `<line x1="${roundTo(A.x, 1)}" y1="${roundTo(A.y, 1)}" x2="${roundTo(a1x + nx * 3, 1)}" y2="${roundTo(a1y + ny * 3, 1)}" ${th}/><line x1="${roundTo(B2.x, 1)}" y1="${roundTo(B2.y, 1)}" x2="${roundTo(b1x + nx * 3, 1)}" y2="${roundTo(b1y + ny * 3, 1)}" ${th}/>`;
+        lens += `<line x1="${roundTo(a1x, 1)}" y1="${roundTo(a1y, 1)}" x2="${roundTo(b1x, 1)}" y2="${roundTo(b1y, 1)}" ${th}/>`;
+        const tx = mx + (room ? 0 : nx * 10), ty = my + (room ? 0 : ny * 10);
+        lens += `<rect x="${roundTo(tx - tw / 2, 1)}" y="${roundTo(ty - 7, 1)}" width="${roundTo(tw, 1)}" height="14" fill="#fff"/>` + t(tx, ty + 4, txt, { anchor: 'middle', size: 11, bold: true });
+        grow(Math.min(A.x, B2.x, a1x, b1x) - 2, Math.min(A.y, B2.y, a1y, b1y) - 2, Math.abs(B2.x - A.x) + 30, Math.abs(B2.y - A.y) + 30); obst.push({ x0: tx - tw / 2, y0: ty - 8, x1: tx + tw / 2, y1: ty + 8 });
+      } else {
       const a1x = hz ? A.x : A.x + sd * OF, a1y = hz ? A.y + sd * OF : A.y, b1x = hz ? B2.x : B2.x + sd * OF, b1y = hz ? B2.y + sd * OF : B2.y, mx = (a1x + b1x) / 2, my = (a1y + b1y) / 2, th = 'stroke="#111" stroke-width="0.8"';
       const tick = (q, x1, y1) => `<line x1="${roundTo(q.x, 1)}" y1="${roundTo(q.y, 1)}" x2="${roundTo(x1 + (hz ? 0 : sd * 3), 1)}" y2="${roundTo(y1 + (hz ? sd * 3 : 0), 1)}" ${th}/>`;
       if (bl >= tw + 20) { lens += tick(A, a1x, a1y) + tick(B2, b1x, b1y) + `<line x1="${roundTo(a1x, 1)}" y1="${roundTo(a1y, 1)}" x2="${roundTo(b1x, 1)}" y2="${roundTo(b1y, 1)}" ${th}/>`; lens += hz ? `<rect x="${roundTo(mx - tw / 2, 1)}" y="${roundTo(my - 7, 1)}" width="${roundTo(tw, 1)}" height="14" fill="#fff"/>` : `<rect x="${roundTo(mx - 8, 1)}" y="${roundTo(my - tw / 2, 1)}" width="16" height="${roundTo(tw, 1)}" fill="#fff"/>`; }
@@ -10913,6 +10985,7 @@ function tvBuild(d, r, o) {
       const tx = hz ? mx : mx + (bl >= tw + 20 ? 0 : sd * 4), ty = hz ? my : my;
       if (hz) { lens += t(tx, ty + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(mx - tw / 2, my - 8, tw, 16); grow(A.x, Math.min(A.y, a1y) - 2, Math.abs(B2.x - A.x), 18); obst.push({ x0: mx - tw / 2, y0: my - 8, x1: mx + tw / 2, y1: my + 8 }); }
       else { lens += bl >= tw + 20 ? `<rect x="${roundTo(mx - tw / 2, 1)}" y="${roundTo(my - 7, 1)}" width="${roundTo(tw, 1)}" height="14" fill="#fff"/>` : ''; lens += t(bl >= tw + 20 ? mx : mx + tw / 2 - 2, my + 4, txt, { anchor: 'middle', size: 11, bold: true }); grow(mx - tw / 2, my - 8, tw + 8, 16); obst.push({ x0: mx - tw / 2, y0: my - 8, x1: mx + tw / 2 + 8, y1: my + 8 }); }
+      }
     }  });
   /* where one run has to cross another, the thinner run carries straight on and the thicker one is broken around it (the line-break convention of a drawing sheet) */
   { const wOf = b => { const n = (per.get(b.id) || []).length; return n ? Math.max(1.6, Math.min(8, 1.6 + 1.3 * Math.sqrt(n))) : 1.6; };
@@ -12478,8 +12551,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 128;
-const APP_NOTES = ["Clean Top View keeps the layout of the Top Level sheet again (new boots and connector shapes kept); runs that must cross are drawn with a line break; Auto-arrange tick box for the tidy re-layout"];
+const APP_BUILD = 129;
+const APP_NOTES = ["Clean Top View now follows the Top Level sheet exactly: every part where it is on Top Level, every run along its Top Level line and bends, nothing re-arranged and nothing crossing; ribbon Zoom in/out/Fit work on the Clean Top View"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13258,7 +13331,7 @@ function act(a, el, e) {
     case 'xshide': { const b = selBundle(); if (b) commit(() => { if (b.hideXS) delete b.hideXS; else b.hideXS = true; }); break; }
     case 'xs': commit(() => { doc.settings.showXS = doc.settings.showXS === false; }); break;
     case 'showxs': S.sheet = 'xs'; render(); break;
-    case 'zin': zoomAt(1.25); break; case 'zout': zoomAt(0.8); break; case 'fit': fit(); break;
+    case 'zin': if (S.sheet === 'tv') tvZoom(1.35); else zoomAt(1.25); break; case 'zout': if (S.sheet === 'tv') tvZoom(1 / 1.35); else zoomAt(0.8); break; case 'fit': if (S.sheet === 'tv') { S.tvZ = 1; tvZoom(1, true); } else fit(); break;
     case 'newwire': S.ltab = 'connections'; S.newOpen = true; S.tool = 'select'; render(); break;
     case 'editlen': lengthsDialog(); break;
     case 'stripdlg': stripDlg(); break;

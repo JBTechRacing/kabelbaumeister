@@ -1,17 +1,17 @@
 {
- "build": 128,
+ "build": 129,
  "released": "2026-12-22",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Clean Top View keeps the layout of the Top Level sheet again (new boots and connector shapes kept); runs that must cross are drawn with a line break; Auto-arrange tick box for the tidy re-layout"
+  "Clean Top View now follows the Top Level sheet exactly: every part where it is on Top Level, every run along its Top Level line and bends, nothing re-arranged and nothing crossing; ribbon Zoom in/out/Fit work on the Clean Top View"
  ],
  "history": [
   {
-   "build": 128,
+   "build": 129,
    "date": "2026-12-22",
    "notes": [
-    "Clean Top View keeps the layout of the Top Level sheet again (new boots and connector shapes kept); runs that must cross are drawn with a line break; Auto-arrange tick box for the tidy re-layout"
+    "Clean Top View now follows the Top Level sheet exactly: every part where it is on Top Level, every run along its Top Level line and bends, nothing re-arranged and nothing crossing; ribbon Zoom in/out/Fit work on the Clean Top View"
    ],
    "required": false
   }

@@ -162,6 +162,16 @@ button { cursor: pointer; }
 .tbar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--chrome); position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
 .tbar .sp { flex: 1; }
 .wtfoot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--chrome); }
+.wtt .wtg td { background: var(--chrome-2); border-top: 2px solid var(--line); padding: 7px 10px; font-size: 13px; position: sticky; top: 77px; z-index: 1; }
+.wtt tr.wtr { cursor: pointer; }
+.wtt .wtc { font-weight: 600; }
+.wtt .wtp { display: inline-block; min-width: 26px; text-align: center; font: 700 13px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-left: 4px; }
+.wtt .wtnc { color: var(--muted, #888); font-style: italic; margin-left: 4px; }
+.wtt .wtmiss { color: #c0392b; font-weight: 700; margin-left: 4px; }
+.wtt tr.wtbad td { background: rgba(192, 57, 43, .12); }
+.wtt tr.wtedit td { background: var(--accent-soft); border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
+.wtt .wtw { white-space: nowrap; }
+.wtt .wtend { min-width: 190px; }
 .wtref { font: inherit; font-weight: 600; background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 6px; cursor: pointer; color: var(--ink); }
 .wtref:hover { border-color: var(--line); background: var(--panel); }
 tr.wtr[aria-selected="true"] > td { background: var(--accent-soft); }
@@ -815,7 +825,18 @@ function emptyDoc() {
 function uid(doc, k) { doc.seq[k] = (doc.seq[k] || 0) + 1; return k + doc.seq[k]; }
 function nodeById(doc, id) { return doc.nodes.find(n => n.id === id); }
 function bundleById(doc, id) { return doc.bundles.find(b => b.id === id); }
-function pinList(n) { return String((n && n.pins) || '').split(',').map(s => s.trim()).filter(Boolean); }
+/* ONE pin order for the whole app. Numbers first (1, 2, 10), then doubled letters (AA-ZZ), then A-Z, then a-z. Pins that are none of these
+   (+, -, shield, ...) keep the order they were typed in, after the rest. Case matters: Mil-Spec "k" and "K" are different cavities. */
+const PIN_RANK = p => { const t = String(p); if (/^\d+$/.test(t)) return 0; if (/^[A-Za-z]\d+$/.test(t) || /^\d+[A-Za-z]$/.test(t)) return 0.5; if (/^([A-Za-z])\1$/.test(t)) return /^[A-Z]/.test(t) ? 1 : 4; if (/^[A-Z]+$/.test(t)) return t.length > 1 ? 1.5 : 2; if (/^[a-z]+$/.test(t)) return t.length > 1 ? 3.5 : 3; return 9; };
+function pinSortCmp(a, b) {
+  const ra = PIN_RANK(a), rb = PIN_RANK(b); if (ra !== rb) return ra - rb; if (ra === 9) return 0;
+  a = String(a); b = String(b);
+  if (ra <= 0.5) return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+const sortPins = list => list.map((p, i) => [p, i]).sort((x, y) => pinSortCmp(x[0], y[0]) || x[1] - y[1]).map(x => x[0]);
+function pinList(n) { return sortPins(String((n && n.pins) || '').split(',').map(s => s.trim()).filter(Boolean)); }
+const pinCmpG = pinSortCmp;
 function roundTo(x, d) { const m = Math.pow(10, d == null ? 2 : d); return Math.round(x * m) / m; }
 
 /* ---------- global preferences: units and theme ----------
@@ -1271,7 +1292,8 @@ function checksOf(doc, R) {
   const nm = id => lab(nodeById(doc, id)) || id;
   doc.wires.forEach(w => {
     const r = R.routes.get(w.id);
-    [['from', w.fromN, w.fromP || w.fromNC], ['to', w.toN, w.toP || w.toNC]].forEach(([, nid, p]) => { const n = nodeById(doc, nid); if (n && n.kind === 'connector' && !p && pinList(n).length) out.push({ sev: 'warn', k: 'nopin:' + w.id + ':' + nid, s: { w: [w.id], n: [nid] }, msg: `${w.ref} has no pin set on ${lab(n)}.` }); });
+    { const bad = wireSpecProblem({ fromN: w.fromN, fromP: w.fromP || (w.fromNC ? 'N/C' : ''), toN: w.toN, toP: w.toP || (w.toNC ? 'N/C' : '') }, doc); if (bad) out.push({ sev: 'error', k: 'incomplete-end:' + w.id, s: { w: [w.id] }, msg: `${w.ref} is incomplete: ${bad.replace(/\.$/, '')}. Open it and choose the missing end, or delete it.` }); }
+    [['from', w.fromN, w.fromP || w.fromNC], ['to', w.toN, w.toP || w.toNC]].forEach(([, nid, p]) => { const n = nodeById(doc, nid); if (false && n && n.kind === 'connector' && !p && pinList(n).length) out.push({ sev: 'warn', k: 'nopin:' + w.id + ':' + nid, s: { w: [w.id], n: [nid] }, msg: `${w.ref} has no pin set on ${lab(n)}.` }); });
     if (!nodeById(doc, w.fromN) || !nodeById(doc, w.toN)) out.push({ sev: 'error', k: 'gone:' + w.id, s: { w: [w.id] }, msg: `${w.ref} has an end that no longer exists.` });
     else if (!r) out.push({ sev: 'error', k: 'nopath:' + w.id, s: { w: [w.id], n: [w.fromN, w.toN] }, msg: `${w.ref} (${nm(w.fromN)} to ${nm(w.toN)}) has no path along the existing branches. Draw a branch that connects them.` });
     else {
@@ -1790,7 +1812,7 @@ function buildDiagram(doc, R, o) {
     } else t = n.name;
     const r = { t: t || '', sub }; titleCache.set(id, r); return r;
   };
-  const pinOrder = n => String(n.pins || '').split(',').map(s => s.trim()).filter(Boolean);
+  const pinOrder = n => pinList(n);
   const labelSrc = w => { const r = R && R.routes && R.routes.get(w.id); const L = o.lengths && r ? ' · ' + (r.complete ? '' : '≥') + Math.round(r.length * 100) / 100 + ' in' : ''; return dgColorAbbr(w.color) + ' · ' + w.ref + (w.gauge ? ' · ' + w.gauge : '') + L; };
   const labelDst = w => dgColorAbbr(w.color) + ' · ' + w.ref;
   const LW = t => t.length * 5.9 + 4;
@@ -2070,7 +2092,7 @@ function buildStrip(doc, R, o) {
     const r = { t: t || '', sub }; titleCache.set(id, r); return r;
   };
   const ck = (nid, pin) => nid + '|' + pin, ckSplit = k => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; };
-  const pinOrder = n => String(n.pins || '').split(',').map(s => s.trim()).filter(Boolean);
+  const pinOrder = n => pinList(n);
   const pinCmp = n => { const order = pinOrder(n); return (a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib) || String(a).localeCompare(String(b), undefined, { numeric: true }); }; };
   const labelSrc = w => { const r = R && R.routes && R.routes.get(w.id); const L = o.lengths && r ? ' · ' + (r.complete ? '' : '≥') + Math.round(r.length * 100) / 100 + ' in' : ''; return dgColorAbbr(w.color) + ' · ' + w.ref + (w.gauge ? ' · ' + w.gauge : '') + L; };
   /* a main connector ("hub") is one connector or a whole device; its rows are keyed "connectorId|pin" */
@@ -3552,10 +3574,13 @@ const pinKey = pinKeyExact;
 const pinKeyFor = (...lists) => { const has = l => { const seen = new Set(); return (l || []).some(p => { const k = String(p).trim().toUpperCase(); if (seen.has(k)) return true; seen.add(k); return false; }); }; return lists.some(has) ? pinKeyExact : (p => String(p).trim().toUpperCase()); };
 const fnKey = f => String(f || '').trim().replace(/\s+/g, ' ').toLowerCase();
 function libConn(h, doc, n) {
-  const pins = String(n.pins || '').split(',').map(s => s.trim()).filter(Boolean), fns = {};
+  const pins = pinList(n), fns = {};
   Object.keys(n.fns || {}).forEach(k => { if (n.fns[k]) fns[k] = n.fns[k]; });
   const wires = doc.wires.filter(w => (w.fromN === n.id && w.fromP) || (w.toN === n.id && w.toP)).length;
-  return { hid: h.id, hname: h.name, nid: n.id, name: n.name, alias: n.alias, pn: n.pn || '', desc: n.desc || '', pins, fns, wires, dev: n.devName || '', node: n, partial: !!n.pinsPartial };
+  /* what is wired to each pin: [{ref, color, gauge, far}] (used to trace signals through a mated pair) */
+  const use = new Map(), put = (p, w, farId, farP) => { if (!p) return; const f = doc.nodes.find(x => x.id === farId); if (!use.has(p)) use.set(p, []); use.get(p).push({ ref: w.ref, color: String(w.color || '').trim(), gauge: String(w.gauge || ''), far: (f ? (f.alias || f.name) : '?') + (farP ? '.' + farP : '') }); };
+  doc.wires.forEach(w => { if (w.fromN === n.id) put(w.fromP, w, w.toN, w.toP); if (w.toN === n.id && !(w.fromN === n.id && w.fromP === w.toP)) put(w.toP, w, w.fromN, w.fromP); });
+  return { hid: h.id, hname: h.name, nid: n.id, name: n.name, alias: n.alias, pn: n.pn || '', desc: n.desc || '', pins, fns, wires, dev: n.devName || '', node: n, partial: !!n.pinsPartial, use };
 }
 /* Groups of connectors that share an alias, in the order they first appear. Each member is a libConn. */
 function libAliasGroups(proj, docOf) {
@@ -3597,6 +3622,23 @@ function libComparePair(a, b, gender) {
     if (diff.onlyB.length) issues.push({ sev: 'error', msg: 'Pins ' + diff.onlyB.join(', ') + ' exist in ' + nm(b) + ' but not in ' + nm(a) + '.' });
   }
   diff.fnDiff.forEach(d => issues.push({ sev: 'warn', msg: 'Pin ' + d.pin + ' is "' + d.a + '" in ' + nm(a) + ' but "' + d.b + '" in ' + nm(b) + '.' }));
+  /* trace the wires through the mated pair, pin by pin: a pin that carries a wire on one side must carry the same wire (colour) on the other */
+  if (a.use && b.use) {
+    const ck = c => String(c || '').toLowerCase().replace(/[\s_]+/g, ''), show = L => L.map(x => (x.color || 'no colour') + ' ' + x.ref + ' to ' + x.far).join(' + '), found = [];
+    const pins = new Set([...a.use.keys(), ...b.use.keys()]);
+    [...pins].sort(pinSortCmp).forEach(p => {
+      const ua = a.use.get(p) || [], ub = b.use.get(p) || [];
+      if (ua.length && !ub.length) found.push({ sev: 'error', msg: 'Pin ' + p + ' carries ' + show(ua) + ' in ' + nm(a) + ' but nothing in ' + nm(b) + ', so that signal stops at the connector.' });
+      else if (!ua.length && ub.length) found.push({ sev: 'error', msg: 'Pin ' + p + ' carries ' + show(ub) + ' in ' + nm(b) + ' but nothing in ' + nm(a) + ', so that signal stops at the connector.' });
+      else if (ua.length && ub.length) {
+        const sa = new Set(ua.map(x => ck(x.color))), sb = new Set(ub.map(x => ck(x.color)));
+        if (ua.length !== ub.length) found.push({ sev: 'error', msg: 'Pin ' + p + ' does not match through the connector: ' + nm(a) + ' has ' + show(ua) + ' but ' + nm(b) + ' has ' + show(ub) + '.' });
+        else if (sa.size !== sb.size || [...sa].some(c => !sb.has(c))) found.push({ sev: 'warn', msg: 'Pin ' + p + ' changes colour through the connector: ' + nm(a) + ' has ' + show(ua) + ' but ' + nm(b) + ' has ' + show(ub) + '. Fine if the harnesses use different colours, otherwise one is on the wrong pin.' });
+        else { const ga = new Set(ua.map(x => x.gauge)), gb = new Set(ub.map(x => x.gauge)); if (ga.size === gb.size && [...ga].every(g => gb.has(g))) return; found.push({ sev: 'warn', msg: 'Pin ' + p + ' is ' + [...ga].join('/') + ' AWG in ' + nm(a) + ' but ' + [...gb].join('/') + ' AWG in ' + nm(b) + '.' }); }
+      }
+    });
+    found.slice(0, 60).forEach(f => issues.push(f)); if (found.length > 60) issues.push({ sev: 'error', msg: (found.length - 60) + ' more pins do not match through this connector.' });
+  }
   if ((a.partial || b.partial) && !diff.both0) issues.push({ sev: 'info', msg: (a.partial && b.partial ? 'Both sides list' : (a.partial ? nm(a) : nm(b)) + ' lists') + ' only the pins their wires use, so only those pins are compared. Pick the catalog part number to get the full pin list.' });
   const ia = libInsertOf(a.pn), ib = libInsertOf(b.pn);
   if (ia && ib && ia !== ib) issues.push({ sev: 'error', msg: 'Shell / insert ' + ia + ' (' + a.pn + ') cannot mate with ' + ib + ' (' + b.pn + ').' });
@@ -4086,6 +4128,7 @@ function rhConvert(sheets, opts) {
     o.rh = { id: w.cond || w.ref, row: w.row }; if (w.note) o.rh.note = w.note; if (w.len && w.len.min) o.rh.min = true;
     if (w.from.pin === 'N/C' || w.to.pin === 'N/C') o.rh.nc = true;
     if (fnText) [[fn, o.fromP], [tn, o.toP]].forEach(([nd, p]) => { if (nd.kind === 'connector' && p && !nd.fns[p]) nd.fns[p] = fnText; });
+    { const miss = [[fn, o.fromP, o.fromNC, 'From'], [tn, o.toP, o.toNC, 'To']].filter(([nd, p, nc]) => nd.kind === 'connector' && !p && !nc); if (miss.length) { notes.push({ sev: 'error', msg: `${w.ref} was NOT imported: it has no pin at ${miss.map(m => m[3] + ' (' + m[0].name + ')').join(' and ')}. Fix the export or add the wire by hand.` }); return; } }
     d.wires.push(o);
   });
   d.seq.w = Math.max(d.seq.w, nextRef);
@@ -5719,7 +5762,7 @@ function trOrigins(proj, docOf, hid, nid, pin, groups, seenH, depth) {
 function trConnOrigins(proj, docOf, hid, nid, groups) {
   const me = proj.harnesses.find(h => h.id === hid), d = me && docOf(me), n = d && d.nodes.find(x => x.id === nid), m = new Map(); if (!n) return m;
   groups = groups || libAliasGroups(proj, docOf);
-  String(n.pins || '').split(',').map(s => s.trim()).filter(Boolean).forEach(p => { const o = trOrigins(proj, docOf, hid, nid, p, groups); if (o.length) m.set(pinKey(p), o); });
+  pinList(n).forEach(p => { const o = trOrigins(proj, docOf, hid, nid, p, groups); if (o.length) m.set(pinKey(p), o); });
   return m;
 }
 
@@ -5812,7 +5855,7 @@ const dvGroupOf = (doc, n) => (n && dvKey(n) ? dvGroups(doc).find(g => g.id === 
 /* An editable copy of a device as it stands on the drawing. Every pin remembers its drawing name in o so a rename can move the wires. */
 function dvFromGroup(doc, g) {
   const conns = g.nodes.map(n => {
-    const pins = String(n.pins || '').split(',').map(s => s.trim()).filter(Boolean).map(p => ({ p, f: (n.fns || {})[p] || '', t: (n.pterm || {})[p] || '', o: p }));
+    const pins = pinList(n).map(p => ({ p, f: (n.fns || {})[p] || '', t: (n.pterm || {})[p] || '', o: p }));
     const c = dvConn({ name: n.devConn || n.name, pn: n.pn, mate: n.mate, kit: n.kit, term: n.term, seal: n.seal, plug: n.plug, lock: n.lock, series: n.series, from: n.pfrom, src: n.psrc, stub: !!n.pstub, pins: pins.map(x => [x.p, x.f, x.t]) });
     c.nid = n.id; c.pins = pins.map(x => ({ p: x.p, f: x.f, t: x.t, o: x.o })); return c;
   });
@@ -10003,14 +10046,22 @@ function reassignWire(w, field, val) {
     if (!val) { render(); return; }
     const n = nodeById(doc, val), same = val === w[other + 'N'];
     if (same && !(n && n.kind === 'connector')) { toast('A wire can start and end on the same part only on a connector (a jumper from pin to pin).', true); render(); return; }
-    commit(() => { w[side + 'N'] = val; w[side + 'P'] = ''; delete w[side + 'NC']; w.via = (w.via || []).filter(v => v !== val); if (same) { if (w.jlen == null) w.jlen = JUMPER_DEF; } else delete w.jlen; });
-    if (same) toast(w.ref + ' is now a jumper on ' + lab(n) + '. Choose its two pins and its length.');
-    else if (n && pinList(n).length) toast(w.ref + ' now ends on ' + lab(n) + '. Choose its pin.');
+    /* never leave an end without a pin: take the first free pin on the new connector and let the user change it */
+    let np = '';
+    if (n && n.kind === 'connector' && pinList(n).length) {
+      const ps = pinList(n), taken = new Set(); doc.wires.forEach(x => { if (x.id === w.id) return; if (x.fromN === val && x.fromP) taken.add(x.fromP); if (x.toN === val && x.toP) taken.add(x.toP); });
+      const op = w[other + 'P']; np = ps.find(p => !taken.has(p) && !(same && p === op)) || ps.find(p => !(same && p === op)) || '';
+      if (!np) { toast(w.ref + ' not moved: ' + lab(n) + ' has no pin to put it on.', true); render(); return; }
+    }
+    commit(() => { w[side + 'N'] = val; w[side + 'P'] = np; delete w[side + 'NC']; w.via = (w.via || []).filter(v => v !== val); if (same) { if (w.jlen == null) w.jlen = JUMPER_DEF; } else delete w.jlen; });
+    if (same) toast(w.ref + ' is now a jumper on ' + lab(n) + ' (pin ' + np + '). Check both pins and the length.');
+    else if (np) toast(w.ref + ' now ends on ' + lab(n) + ' pin ' + np + ' (the first free pin). Change the pin if it is a different one.');
   } else if (val === 'N/C') {
     if (w.fromN === w.toN) { toast('A jumper needs a pin at both ends.', true); render(); return; }
     commit(() => { w[side + 'P'] = ''; w[side + 'NC'] = true; });
     toast(w.ref + ' is marked N/C at ' + nm(w[side + 'N']) + ': the wire ends there with no pin, so no contact is counted and the rule checker will not ask for a pin.');
   } else {
+    if (!val) { toast('Every end needs a pin. Choose a pin, or N/C if the wire really stops there.', true); render(); return; }
     if (val && w.fromN === w.toN && val === w[other + 'P']) { toast('A jumper needs two different pins on the connector.', true); render(); return; }
     commit(() => { w[side + 'P'] = val; delete w[side + 'NC']; });
     const others = val ? pinRefs(w[side + 'N'], val, w.id) : []; if (others.length) toast(endLabel(w[side + 'N'], val) + ' also carries ' + others.join(', ') + '.');
@@ -10255,7 +10306,7 @@ function wiresSorted() {
   const num = w => parseInt(String(w.ref).replace(/\D/g, '')) || 0, nat = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
   const ws = doc.wires.slice();
   if (S.wsort === 'num') return ws.sort((a, b) => num(a) - num(b));
-  return ws.sort((a, b) => nat(nm(a.fromN), nm(b.fromN)) || nat(a.fromP, b.fromP) || nat(nm(a.toN), nm(b.toN)) || nat(a.toP, b.toP) || num(a) - num(b));
+  return ws.sort((a, b) => nat(nm(a.fromN), nm(b.fromN)) || pinSortCmp(a.fromP, b.fromP) || nat(nm(a.toN), nm(b.toN)) || pinSortCmp(a.toP, b.toP) || num(a) - num(b));
 }
 /* Connector focus: with a connector selected, the Connections tab lists only the wires on that connector, in pin order, each with a pin box that can be changed (choosing a pin that another wire holds swaps the two). */
 function focusConn() { const n = selNode(); return n && n.kind === 'connector' && S.cfocus !== false ? n : null; }
@@ -10269,7 +10320,7 @@ function connFiltered() {
   return { ws, all, fn };
 }
 function pinMove(wid, side, val) {
-  const w = doc.wires.find(x => x.id === wid); if (!w) return; if (val === 'N/C') { reassignWire(w, side + 'P', 'N/C'); return; } const nid = w[side + 'N'], old = w[side + 'P']; if (val === old) return;
+  const w = doc.wires.find(x => x.id === wid); if (!w) return; if (val === 'N/C') { reassignWire(w, side + 'P', 'N/C'); return; } const nid = w[side + 'N'], old = w[side + 'P']; if (val === old) return; if (!val) { toast('Every end needs a pin. Choose a pin, or N/C if the wire really stops there.', true); renderLeft(); return; }
   if (val && w.fromN === w.toN && val === w[side === 'from' ? 'toP' : 'fromP']) { toast('A jumper needs two different pins on the connector.', true); renderLeft(); return; }
   const hit = val ? doc.wires.filter(x => x.id !== w.id).flatMap(x => ['from', 'to'].filter(s => x[s + 'N'] === nid && x[s + 'P'] === val).map(s => ({ x, s }))) : [];
   const swap = hit.length === 1 && !!old;
@@ -11113,10 +11164,11 @@ function tvSheetHtml() {
 /* Wiring Table sort: S.wsort = { k, dir }. k: ref, from, to, conn (connector then pin order, From end then To end), color, cable, awg, len, route. */
 const WT_COLS = { ref: 'Ref', from: 'From', to: 'To', color: 'Conductor', cable: 'Cable', awg: 'AWG', len: 'Length', route: 'Route' };
 function wtSort(cl) {
-  const so = S.wsort; if (!so || !so.k) return cl;
+  const so = S.wsort && S.wsort.k ? S.wsort : { k: 'from', dir: 'asc' };
   const nat = (a, b) => String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), undefined, { numeric: true, sensitivity: 'base' });
   const pinIx = (nid, pin) => { const n = nodeById(doc, nid); if (!n || pin == null || pin === '') return 1e6; const i = pinList(n).indexOf(pin); return i < 0 ? 1e6 - 1 : i; };
-  const endCmp = (wa, wb, side) => nat(lab(nodeById(doc, wa[side + 'N']) || {}), lab(nodeById(doc, wb[side + 'N']) || {})) || (pinIx(wa[side + 'N'], wa[side + 'P']) - pinIx(wb[side + 'N'], wb[side + 'P']));
+  const kr = w => { const n = nodeById(doc, w); return n && n.kind === 'connector' ? 0 : 1; };
+  const endCmp = (wa, wb, side) => (kr(wa[side + 'N']) - kr(wb[side + 'N'])) || nat(lab(nodeById(doc, wa[side + 'N']) || {}), lab(nodeById(doc, wb[side + 'N']) || {})) || (pinIx(wa[side + 'N'], wa[side + 'P']) - pinIx(wb[side + 'N'], wb[side + 'P']));
   const W = c => doc.wires.find(x => x.id === c.id) || {};
   const cmp = {
     ref: (a, b) => nat(W(a).ref, W(b).ref),
@@ -11141,9 +11193,27 @@ function tableHtml() {
   if (S.sheet === 'cc') return ccSheetHtml();
   const cl = cutlist(doc, R);
   if (S.sheet === 'wires') {
-    const endCell = (w, side) => { const nid = w[side + 'N'], pin = w[side + 'P'], n = nodeById(doc, nid), need = n && pinList(n).length && !pin && !w[side + 'NC']; return `<td><div class="wte"><select class="in" data-wt="${side}N" data-id="${w.id}" aria-label="${side === 'from' ? 'From' : 'To'} part for ${esc(w.ref)}">${nodeOpts(nid)}</select><select class="in ${need ? 'need' : ''}" data-wt="${side}P" data-id="${w.id}" aria-label="${side === 'from' ? 'From' : 'To'} pin for ${esc(w.ref)}">${pinOpts(nid, pin, w.id, w[side + 'NC'])}</select>${n && n.kind === 'connector' && pinList(n).length ? `<button class="btn xs bumpb" data-act="bump" data-n="${nid}" data-p="${esc(pin || '')}" title="Bump pins on ${esc(lab(n))} to open up a position" aria-label="Bump pins on ${esc(lab(n))}">⇅</button>` : ''}</div><div class="fnl">${esc(fnOf(nid, pin))}</div></td>`; };
-    const rows = wtSort(cl).map(c => { const w = doc.wires.find(x => x.id === c.id), r = R.routes.get(c.id); return `<tr class="wtr" aria-selected="${S.selWire === w.id}"><td><button class="wtref" data-act="wtsel" data-id="${w.id}" title="Click to pick this wire, then use Flip From / To under the table">${esc(w.ref)}</button></td>${endCell(w, 'from')}${endCell(w, 'to')}<td>${swatch(w.color)} ${esc(w.color)}</td>${(doc.cables || []).length ? `<td><select class="in" data-wt="cab" data-id="${w.id}" aria-label="Cable conductor for ${esc(w.ref)}">${cabOpts(w.cable && w.cable.cid ? w.cable.cid + '|' + w.cable.k : '', w.id)}</select></td>` : ''}<td class="n">${esc(w.gauge)}</td><td class="n ${r && r.complete ? '' : 'flag'}">${r ? (r.complete ? '' : '≥ ') + fmtL(r.length) : 'no path'}</td><td class="m">${r ? esc(r.nodes.map(nm).join(' › ')) : ''}</td></tr>`; }).join('');
-    return `<div class="tbar"><b>Wiring Table</b><span class="hint">${cl.length} wires. Change a From or To part or pin to move that end of the wire. Lengths in ${isMetric() ? 'millimetres' : 'inches'} along measured branches</span><span class="sp"></span><button class="btn sm ${S.wsort && S.wsort.k === 'conn' ? 'primary' : ''}" data-act="wsort" data-k="conn" title="Group the wires by connector, in each connector pin order. Wires between two splices go last">Sort by connector &amp; pin</button><button class="btn sm" data-act="wsort" data-k="" ${S.wsort && S.wsort.k ? '' : 'disabled'} title="Back to the order the wires were added">Original order</button><button class="btn sm" data-act="copywt">Copy for Excel</button></div><table class="t"><thead><tr>${wtTh('ref', 'Ref')}${wtTh('from', 'From')}${wtTh('to', 'To')}${wtTh('color', 'Conductor')}${(doc.cables || []).length ? wtTh('cable', 'Cable') : ''}${wtTh('awg', 'AWG', 'n')}${wtTh('len', 'Length (' + uLen() + ')', 'n')}${wtTh('route', 'Route')}</tr></thead><tbody>${rows}</tbody></table>${(() => { const sw = doc.wires.find(x => x.id === S.selWire); return `<div class="wtfoot"><button class="btn" data-act="flipsel" ${sw ? '' : 'disabled'} title="Exchange the From and To ends of the picked wire, pins included">⇄ Flip From / To${sw ? ' of ' + esc(sw.ref) : ''}</button><button class="btn" data-act="flipall" title="Exchange From and To on every wire (Ctrl+Z undoes it)">⇄ Flip all wires</button><span class="hint">${sw ? esc(sw.ref) + ' picked: ' + esc(endLabel(sw.fromN, sw.fromP)) + ' → ' + esc(endLabel(sw.toN, sw.toP)) : 'Click a wire’s Ref number to pick it.'}</span></div>`; })()}`;
+    const hasCab = (doc.cables || []).length > 0;
+    const endEdit = (w, side) => { const nid = w[side + 'N'], pin = w[side + 'P'], n = nodeById(doc, nid), need = n && pinList(n).length && !pin && !w[side + 'NC']; return `<td class="wted"><div class="wte"><select class="in" data-wt="${side}N" data-id="${w.id}" aria-label="${side === 'from' ? 'From' : 'To'} part for ${esc(w.ref)}">${nodeOpts(nid)}</select><select class="in ${need ? 'need' : ''}" data-wt="${side}P" data-id="${w.id}" aria-label="${side === 'from' ? 'From' : 'To'} pin for ${esc(w.ref)}">${pinOpts(nid, pin, w.id, w[side + 'NC'])}</select>${n && n.kind === 'connector' && pinList(n).length ? `<button class="btn xs bumpb" data-act="bump" data-n="${nid}" data-p="${esc(pin || '')}" title="Bump pins on ${esc(lab(n))} to open up a position" aria-label="Bump pins on ${esc(lab(n))}">⇅</button>` : ''}</div><div class="fnl">${esc(fnOf(nid, pin))}</div></td>`; };
+    const endView = (w, side) => { const nid = w[side + 'N'], pin = w[side + 'P'], n = nodeById(doc, nid), has = n && n.kind === 'connector' && pinList(n).length; const pinTxt = w[side + 'NC'] ? '<span class="wtnc">N/C</span>' : pin ? `<span class="wtp">${esc(pin)}</span>` : has ? '<span class="wtmiss">no pin</span>' : ''; return `<td class="wtend">${n ? `<span class="wtc">${esc(lab(n))}</span>` : '<span class="wtmiss">no part</span>'} ${pinTxt}<div class="fnl">${esc(fnOf(nid, pin))}</div></td>`; };
+    const so = S.wsort && S.wsort.k ? S.wsort : { k: 'from' };
+    const grpSide = so.k === 'to' ? 'to' : so.k === 'conn' ? 'conn' : (so.k === 'from' ? 'from' : '');
+    const sideOfConn = w => { const f = nodeById(doc, w.fromN), t = nodeById(doc, w.toN); return f && f.kind === 'connector' ? 'from' : t && t.kind === 'connector' ? 'to' : 'from'; };
+    const ncol = 5 + (hasCab ? 1 : 0); let lastG = null, rowsH = '';
+    const list = wtSort(cl).map(c => doc.wires.find(x => x.id === c.id)).filter(Boolean), gcount = new Map();
+    const gkey = w => { const sd = grpSide === 'conn' ? sideOfConn(w) : grpSide; return sd ? (w[sd + 'N'] || '') : ''; };
+    if (grpSide) list.forEach(w => gcount.set(gkey(w), (gcount.get(gkey(w)) || 0) + 1));
+    list.forEach(w => {
+      const r = R.routes.get(w.id);
+      if (grpSide && gkey(w) !== lastG) { lastG = gkey(w); const gn = nodeById(doc, lastG); rowsH += `<tr class="wtg"><td colspan="${ncol}"><b>${gn ? esc(lab(gn)) : 'No part chosen'}</b>${gn && gn.pn ? ` <span class="mono">${esc(gn.pn)}</span>` : ''} <span class="hint">${gcount.get(lastG)} wire${gcount.get(lastG) === 1 ? '' : 's'}${grpSide === 'to' ? ' arrive here' : ' leave here'}</span></td></tr>`; }
+      const editing = S.wtEdit === w.id, bad = wireSpecProblem({ fromN: w.fromN, fromP: w.fromP || (w.fromNC ? 'N/C' : ''), toN: w.toN, toP: w.toP || (w.toNC ? 'N/C' : '') });
+      const tail = `<td class="n">${esc(w.gauge)}</td><td class="n ${r && r.complete ? '' : 'flag'}">${r ? (r.complete ? '' : '≥ ') + fmtL(r.length) : 'no path'}</td>`;
+      const cabTxt = w.cable ? esc(w.cable.grp || '') : '';
+      if (editing) rowsH += `<tr class="wtr wtedit" aria-selected="true"><td class="wtw">${swatch(w.color)} ${esc(w.color)}<div class="fnl">${esc(w.ref)}</div></td>${endEdit(w, 'from')}${endEdit(w, 'to')}${hasCab ? `<td><select class="in" data-wt="cab" data-id="${w.id}" aria-label="Cable conductor for ${esc(w.ref)}">${cabOpts(w.cable && w.cable.cid ? w.cable.cid + '|' + w.cable.k : '', w.id)}</select></td>` : ''}<td class="n">${esc(w.gauge)}</td><td class="n"><button class="btn sm primary" data-act="wtdone">Done</button></td></tr>`;
+      else rowsH += `<tr class="wtr ${bad ? 'wtbad' : ''}" aria-selected="${S.selWire === w.id}" data-act="wtedit" data-id="${w.id}" tabindex="0" title="Click to select and edit ${esc(w.ref)}"><td class="wtw">${swatch(w.color)} ${esc(w.color)}<div class="fnl">${esc(w.ref)}</div></td>${endView(w, 'from')}${endView(w, 'to')}${hasCab ? `<td>${cabTxt}</td>` : ''}${tail}</tr>`;
+    });
+    const th = (k, label, cls) => wtTh(k, label, cls);
+    return `<div class="tbar"><b>Wiring Table</b><span class="hint">${cl.length} wires, grouped by connector and pin. Click a wire to edit it. Lengths in ${isMetric() ? 'millimetres' : 'inches'} along measured branches</span><span class="sp"></span><button class="btn sm ${so.k === 'from' ? 'primary' : ''}" data-act="wsort" data-k="" title="Group the wires by From connector, in pin order, then by To connector">By From connector</button><button class="btn sm ${so.k === 'to' ? 'primary' : ''}" data-act="wsort" data-k="to" title="Group the wires by To connector, in pin order">By To connector</button><button class="btn sm ${so.k === 'ref' ? 'primary' : ''}" data-act="wsort" data-k="ref" title="Wire number order">By wire number</button><button class="btn sm" data-act="copywt">Copy for Excel</button></div><table class="t wtt"><thead><tr>${th('color', 'Wire')}${th('from', 'From')}${th('to', 'To')}${hasCab ? th('cable', 'Cable') : ''}${th('awg', 'AWG', 'n')}${th('len', 'Length (' + uLen() + ')', 'n')}</tr></thead><tbody>${rowsH}</tbody></table>${(() => { const sw = doc.wires.find(x => x.id === S.selWire); return `<div class="wtfoot"><button class="btn" data-act="flipsel" ${sw ? '' : 'disabled'} title="Exchange the From and To ends of the picked wire, pins included">⇄ Flip From / To${sw ? ' of ' + esc(sw.ref) : ''}</button><button class="btn" data-act="flipall" title="Exchange From and To on every wire (Ctrl+Z undoes it)">⇄ Flip all wires</button><span class="hint">${sw ? esc(sw.ref) + ' picked: ' + esc(endLabel(sw.fromN, sw.fromP)) + ' → ' + esc(endLabel(sw.toN, sw.toP)) : 'Click a wire to pick it.'}</span></div>`; })()}`;
   }
   if (S.sheet === 'cut') {
     const sp = stripPlan(doc, terminalMap(CAT, doc)), anyLoop = cl.some(c => c.loop > 0), ls = loopSettings(doc);
@@ -11630,9 +11700,22 @@ function deleteSel() {
   commit(() => { doc.bundles = doc.bundles.filter(b => b.a !== id && b.b !== id); doc.wires = doc.wires.filter(w => w.fromN !== id && w.toN !== id); doc.wires.forEach(w => { w.via = (w.via || []).filter(v => v !== id); }); doc.nodes = doc.nodes.filter(n => n.id !== id); S.sel = null; });
   if (lost) toast(`Deleted ${lost} connection${lost > 1 ? 's' : ''} that ended on that part. Undo brings them back.`);
 }
+/* A wire is only allowed to exist when both ends are fully placed: a real part, and (on a connector that has pins) a pin or an explicit N/C.
+   Returns '' when the spec is complete, otherwise a sentence that says what is missing. */
+function wireSpecProblem(spec, d) {
+  d = d || doc; const out = [];
+  [['From', spec.fromN, spec.fromP], ['To', spec.toN, spec.toP]].forEach(([lbl, nid, pin]) => {
+    const n = nid ? nodeById(d, nid) : null;
+    if (!n) { out.push(lbl + ' part is not chosen'); return; }
+    if (n.kind === 'connector' && pinList(n).length && !pin) out.push(lbl + ' pin on ' + lab(n) + ' is not chosen');
+  });
+  return out.length ? out.join(' and ') + '.' : '';
+}
 function createWire(spec) {
+  const bad = wireSpecProblem(spec); if (bad) { toast('Wire not made: ' + bad + ' Both ends need a part and a pin (or N/C).', true); return false; }
   commit(() => { const id = uid(doc, 'w'); doc.wires.push({ id, ref: 'W' + doc.seq.w, ...(spec.fromN === spec.toN ? { jlen: spec.jlen != null ? spec.jlen : JUMPER_DEF } : {}), fromN: spec.fromN, fromP: spec.fromP === 'N/C' ? '' : (spec.fromP || ''), ...(spec.fromP === 'N/C' ? { fromNC: true } : {}), toN: spec.toN, toP: spec.toP === 'N/C' ? '' : (spec.toP || ''), ...(spec.toP === 'N/C' ? { toNC: true } : {}), gauge: spec.gauge, color: joinColor(spec.color, spec.tracer), pn: '', via: [] }); if (spec.cable && !spec.plain) doc.wires[doc.wires.length - 1].cable = spec.cable; S.selWire = id; });
   S.last = { gauge: spec.gauge, color: spec.color, tracer: spec.tracer };
+  return true;
 }
 
 /* ---------- floating UI: menu, popover, inline input, dialogs ---------- */
@@ -12551,8 +12634,8 @@ async function fbGo() {
 }
 /*@@KBM-UPD-BEGIN*/
 /* ---------- app build, install as an app, and updates (the user always decides) ---------- */
-const APP_BUILD = 129;
-const APP_NOTES = ["Clean Top View now follows the Top Level sheet exactly: every part where it is on Top Level, every run along its Top Level line and bends, nothing re-arranged and nothing crossing; ribbon Zoom in/out/Fit work on the Clean Top View"];
+const APP_BUILD = 130;
+const APP_NOTES = ["Wires can no longer be made or saved without a part and a pin at both ends","Rule Checker traces wires through linked connectors pin by pin (catches ECU to bulkhead mismatches)","One pin order everywhere: numbers, AA-ZZ, A-Z, a-z","Wiring Table rebuilt: grouped by From connector and pin, read-only until you click a wire"];
 const KBM_CLOUD = {"url":"https://miowijrjmkejucgghpij.supabase.co","key":"sb_publishable_SSxbmkblFki1tTM2UmC5sw_clSMhHEI","site":"https://jbtechracing.github.io/kabelbaumeister/"};
 const UPD = { reg: null, waiting: null, info: null, last: 0, busy: false, err: '', deferred: null, applying: false };
 const UPD_SKIP = 'harness-bench-upd-skip', UPD_LATER = 'harness-bench-upd-later', UPD_LAST = 'harness-bench-upd-lastbuild';
@@ -13378,13 +13461,16 @@ function act(a, el, e) {
     case 'selwire': S.selWire = S.selWire === el.dataset.id ? null : el.dataset.id; renderLeft(); if (S.sheet === 'top') renderCanvas(); else if (S.sheet === 'dg') { dgApply(); dgReveal(); } break;
     case 'newtoggle': S.newOpen = !S.newOpen; renderLeft(); break;
     case 'addwire': { const f = S.form; if (!f.fromN || !f.toN) { toast('Choose the parts at both ends of the connection.', true); break; }
+      { const bad = wireSpecProblem(f); if (bad) { toast('Not added: ' + bad, true); break; } }
       if (f.fromN === f.toN) { const jn = nodeById(doc, f.fromN); if (!jn || jn.kind !== 'connector') { toast('Choose two different parts. A wire can join two pins of one part only on a connector.', true); break; } if (!f.fromP || !f.toP || f.fromP === f.toP) { toast('A jumper needs two different pins on the connector.', true); break; } }
-      createWire(f); advancePins(); if (S.form.cab) { const co = cabById(S.form.cab.split('|')[0]), use = cableUse(doc), nx = co && cableConductors(co).find(x => !use.has(co.id + '|' + x.id)); S.form.cab = nx ? co.id + '|' + nx.id : ''; applyCab(S.form); if (!nx) toast('All conductors of ' + co.name + ' are connected.'); } renderLeft(); { const ab = $('[data-act="addwire"]'); if (ab) ab.focus(); } break; }
+      if (!createWire(f)) break; advancePins(); if (S.form.cab) { const co = cabById(S.form.cab.split('|')[0]), use = cableUse(doc), nx = co && cableConductors(co).find(x => !use.has(co.id + '|' + x.id)); S.form.cab = nx ? co.id + '|' + nx.id : ''; applyCab(S.form); if (!nx) toast('All conductors of ' + co.name + ' are connected.'); } renderLeft(); { const ab = $('[data-act="addwire"]'); if (ab) ab.focus(); } break; }
     case 'rcok': case 'rcskip': { const c = allReview().open.find(x => x.key === el.dataset.k); if (c) ckSetAck([c], a === 'rcok' ? 'ok' : 'skip'); break; }
     case 'rcall': { const items = allReview().open.filter(x => x.key && !x.link); if (items.length) { ckSetAck(items, 'ok'); toast('Approved ' + items.length + ' findings. Ctrl+Z undoes it.'); } break; }
     case 'rcundo': { const k = el.dataset.k; if (doc.settings && doc.settings.rcAck && doc.settings.rcAck[k]) commit(() => { delete doc.settings.rcAck[k]; }); break; }
     case 'rcreset': if (doc.settings && doc.settings.rcAck) commit(() => { delete doc.settings.rcAck; }); break;
     case 'wtsel': S.selWire = el.dataset.id; render(); break;
+    case 'wtedit': S.selWire = el.dataset.id; S.wtEdit = el.dataset.id; render(); break;
+    case 'wtdone': S.wtEdit = null; render(); break;
     case 'flipsel': flipWires(false); break;
     case 'flipall': flipWires(true); break;
     case 'swapends': { const w = doc.wires.find(x => x.id === S.selWire); if (w) swapEnds(w); break; }
@@ -13422,7 +13508,7 @@ function act(a, el, e) {
       else { const w = doc.wires.find(x => x.id === S.selWire); if (w) { const [b0, t0] = split(w.color); const nb = isC ? c : b0, nt = isC ? (t0 === c ? '' : t0) : c, leave = w.cable && !w.cable.cid; commit(() => { w.color = joinColor(nb, nt); if (leave) delete w.cable; }); if (leave) toast('Taken out of the shielded cable group so the color you picked stays.'); } }
       break;
     }
-    case 'popadd': { const q = S.pop; S.pop = null; renderPop(); createWire(q); break; }
+    case 'popadd': { const q = S.pop; const bad = wireSpecProblem(q); if (bad) { toast('Not added: ' + bad, true); break; } S.pop = null; renderPop(); createWire(q); break; }
     case 'popcancel': S.pop = null; renderPop(); break;
     case 'libpick': { const st = S.libState; st.pick = Number(el.dataset.i); $$('#libres .lr').forEach(b => b.setAttribute('aria-selected', String(Number(b.dataset.i) === st.pick))); if (S.libRel) S.libRel(); break; }
     case 'libadd': libAdd(); break;
@@ -14320,6 +14406,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keydown', e => {
   if (e.key === ' ' && !S.space && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName) && S.sheet === 'top' && !S.page && !S.dlg) { e.preventDefault(); S.space = true; const cv = $('#cv'); if (cv) cv.classList.add('panning'); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if (e.key === 'Escape' && S.wtEdit && !S.dlg && !S.pop && !S.ctx && S.sheet === 'wires') { S.wtEdit = null; render(); return; }
   if (e.key === 'Escape') { if (S.dlg) { closeDlg(); return; } if (S.pop) { S.pop = null; renderPop(); return; } if (S.ctx) { closeFloat(); return; } if (S.tool !== 'select' || S.bStart) { S.tool = 'select'; S.bStart = null; render(); return; } if (drag) return; S.sel = null; S.selWire = null; S.multi = null; render(); return; }
   if (e.key === 'Enter' && S.pop && !typing) { act('popadd'); return; }
   if (e.key === 'Enter' && S.dlg && S.libState && e.target.id === 'lname') { libAdd(); return; }
@@ -14377,6 +14464,7 @@ try {
 } catch (e) { }
 window.__hb = { libpStartup0: 0, tvLast: () => tvBuild.last, tvDbg: () => tvBuild.dbg, tvBuild: (o) => tvBuild(doc, R, o || {}), fsSettings: () => fsSettings(), cl: { get CL() { return CL; }, call: (f, p) => clCall(f, p), open: t => clOpen(t), sig: o => clSig(o), pack: p => clPackProject(p), sweep: () => clSweep(), beat: () => clBeat(), push: p => clPush(p), libSync: m => clLibSync(m), chip: () => clState(), flush: () => kbmFlush(), take: () => clTakeHash() }, upd: { get UPD() { return UPD; }, build: () => APP_BUILD, check: m => updCheck(m), avail: () => updAvail(), required: () => updRequired(), render: () => updRender(), settings: () => settingsDlg(), mode: () => updMode() }, get S2() { return S; },  pdfPrintPrep: (w, b) => pdfPrintPrep(w, b), RIB: () => RIB, tidyCards: () => tidyCards(), setDoc: (d, m) => setDoc(d, m), rhImportPdf: (b, o) => rhImportPdf(b, o), spliceGroups: s => spliceGroups(s), commit: (f) => commit(f), pics: { run: picRun, job: PICJOB, miss: () => PICMISS, todo: picTodo, panel: picPanelUpdate, restore: picRestore }, libp: { startup: libpStartup, arm: fsArm, restore: libpRestore, merge: libpMerge, loadText: libpLoadText, obj: libpObj, LIBP, write: libpWrite }, buildDiagram: (d, r, o) => dgBuild(d, r, o), buildHub: (d, r, o) => buildDiagram(d, r, o), get R() { return R; }, partImgs, IMGRES, ccPrepPhotos, bendsOf, bundlePts, PREFS, prefSet, themeDark, settingsDlg, xsOf, layup, FOLDER, fsCollect, fsZip, fsSaveAll, closeHarness, saveHarnessId, folderDlg, layStore: () => layStore, layoutOf, layoutDialog, saveLayout, layNodeKeys, layEmbed, tdSnapshot, tdPick, tdSide, TD, TDM, tdmPrepare, tdmParse, tdModelFor, tdmKey, tdFrame, tdHoldCtrl, tdCam, bsFor, bsOf, bsRules, bsRuleFor, tdBend, tdNearestOnPath, tdBodySize, tdScene, tdDraw, tdFit, afterAlias, linkReport, get doc() { return doc; }, get R() { return R; }, get lib() { return lib; }, pdfExport: o => pdfExport(o), S, suggest, applyRules, changed, render, bomOf: () => bomOf(doc, R), checks: () => allChecks(), get CAT() { return CAT; }, computeRoutes: d => computeRoutes(d), endExtra: (d, w) => endExtra(d, w) };
 window.__hb.rc = { split: () => { const r = reviewSplit(); return { open: r.open.map(c => ({ key: c.key, msg: c.msg, sev: c.sev, changed: !!c.changed })), done: r.done.length }; }, ackAll: () => { const r = reviewSplit(); ckSetAck(r.open.filter(c => c.key), 'ok'); }, run: f => commit(() => f(doc)) };
+window.__hb.t = { pinSortCmp, pinList, createWire, wireSpecProblem, reassignWire, pinMove, checksOf, libComparePair, get doc() { return doc; }, get R() { return R; } };
 window.__hb.boots = { parts: () => tbParts(), cmp: (a, b) => tbCmp(a, b), key: pn => tbKey(pn), dlg: () => bootDlg(), sizes: () => tbSizesDlg(), cands: (shape) => { const c = tbCandidates(doc, R, doc.nodes[0] || { id: 'x' }, shape); return c.list.length; } };
 window.__hb.pj = { addBundle: (a, b) => addBundle(a, b), selBundleTest: id => { S.sel = { type: 'bundle', id }; render(); const b = doc.bundles.find(x => x.id === id), g = $('.bcall'); if (!g) return null; const t = g.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/), r = g.querySelector('.bg'); return { x: +t[1], y: +t[2], w: +r.getAttribute('width'), h: +r.getAttribute('height'), pts: bundlePts(b).map(q => ({ x: q.x, y: q.y })), lp: lblPt(b) }; }, cardPos: n => ({ r: layRect(n), y: tblY(n), side: tblSide(n) }), layoutOf: n => layoutOf(n), msNames: pn => msPinNames(pn), msComplete: n => msCompletePins(n), msDoc: d => msCompleteDoc(d), pinNamesFor: o => pinNamesFor(o), setDoc: (d, m) => setDoc(d, m), linkReport: () => linkReport(), checks: hid => libLinkChecks(linkReport(), hid), pair: (ha, na, hb, nb) => pairApply(ha, na, hb, nb, ''), docOf: hid => { const p = libProject(lib); return projDocOf(p, p.harnesses.find(h => h.id === hid)); }, proj: () => libProject(lib), origins: (hid, nid, pin) => { const p = libProject(lib); return trOrigins(p, h => projDocOf(p, h), hid, nid, pin); }, orgText: (nid, pin) => orgText(nid, pin) };
 });</script>

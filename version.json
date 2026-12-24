@@ -1,12 +1,26 @@
 {
- "build": 129,
- "released": "2026-12-22",
+ "build": 130,
+ "released": "2026-12-24",
  "minBuild": 0,
  "required": false,
  "notes": [
-  "Clean Top View now follows the Top Level sheet exactly: every part where it is on Top Level, every run along its Top Level line and bends, nothing re-arranged and nothing crossing; ribbon Zoom in/out/Fit work on the Clean Top View"
+  "Wires can no longer be made or saved without a part and a pin at both ends",
+  "Rule Checker traces wires through linked connectors pin by pin (catches ECU to bulkhead mismatches)",
+  "One pin order everywhere: numbers, AA-ZZ, A-Z, a-z",
+  "Wiring Table rebuilt: grouped by From connector and pin, read-only until you click a wire"
  ],
  "history": [
+  {
+   "build": 130,
+   "date": "2026-12-24",
+   "notes": [
+    "Wires can no longer be made or saved without a part and a pin at both ends",
+    "Rule Checker traces wires through linked connectors pin by pin (catches ECU to bulkhead mismatches)",
+    "One pin order everywhere: numbers, AA-ZZ, A-Z, a-z",
+    "Wiring Table rebuilt: grouped by From connector and pin, read-only until you click a wire"
+   ],
+   "required": false
+  },
   {
    "build": 129,
    "date": "2026-12-22",
